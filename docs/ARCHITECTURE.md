@@ -1,6 +1,6 @@
 # authBuddy architecture
 
-authBuddy is the homeBuddy identity service. System-wide ownership, contracts, and the port registry are documented in the root [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md); this file covers only what is internal to authBuddy.
+authBuddy is the homeBuddy identity service. System-wide ownership, and contracts are documented in the root [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md); this file covers only what is internal to authBuddy.
 
 ## Components
 
@@ -16,7 +16,7 @@ There is no UI. Product UIs reach `auth-service` through their `/api/auth/` prox
 The root capabilities live under [`../../openspec/`](../../openspec/) (`openspec/specs/`, synced from the archived umbrella change `establish-homebuddy-platform`).
 
 - Tokens issued: `homebuddy-identity-contract` (RS256, issuer `homebuddy-auth`, subject = account UUID).
-- Network, aliases, and ports: `homebuddy-deployment`. Local host ports: API 8090, PostgreSQL 5434.
+- Network, aliases, and ports: `homebuddy-deployment`. No host port is published.
 
 ## Endpoints
 
@@ -50,11 +50,13 @@ Failed sign-ins and all registration attempts are limited by an in-memory slidin
 
 ## Deployment
 
-`docker-compose.yml` runs PostgreSQL 18 (`authbuddy-postgres`, volume `authbuddy-postgres-data`) and `auth-service` (`authbuddy-auth-service`), both with health checks. `auth-service` joins the external `homebuddy` network with the alias `auth`, the external internal-only identity networks `finanzbuddy-identity` and `calendarbuddy-identity` with the same alias (one per product API, so each API fetches the JWKS without sharing a network with the other product), the external internal-only network `authbuddy-metrics` shared only with the central Prometheus, and the stack's private default network; PostgreSQL is only on the default network.
+`docker-compose.yml` is a service file of the central homeBuddy project `homebuddy` (root `docker-compose.yml`). It defines PostgreSQL 18 (`authbuddy-postgres`, volume `authbuddy-postgres-data`) and `auth-service` (`authbuddy-auth-service`), both with health checks and the hardening baseline of the root capability `homebuddy-container-hardening`: no added capabilities, `no-new-privileges`, read-only root file systems, PostgreSQL as `70:70`, and `auth-service` as the non-root user `app`.
 
-- Setup: `docker network create homebuddy` (or the root `docker-compose.yml`), `docker network create --internal finanzbuddy-identity` and `docker network create --internal calendarbuddy-identity`, and `docker network create --internal authbuddy-metrics` (Compose cannot create the identity networks, and the metrics network is external like them; every host needs them), copy `.env.example` to `.env` and set `POSTGRES_PASSWORD`, then create the signing key as a file: `mkdir secrets && openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out secrets/auth-signing-key.pem`.
-- Production: `docker compose -f docker-compose.yml pull` and `up -d`, running the released image `ghcr.io/rtcryo/authbuddy-auth-service:${AUTHBUDDY_VERSION}` (set `AUTHBUDDY_VERSION` in `.env`; the file does not build and fails naming the variable when it is missing). No host port is published and Traefik does not route to authBuddy; product UIs reach it at `http://auth:8080` through their `/api/auth/` proxies and product APIs read `http://auth:8080/.well-known/jwks.json` over their identity networks.
-- Local development: plain `docker compose up -d --build` also loads `docker-compose.override.yml`, which builds `auth-service` from source (tagged `authbuddy-auth-service:dev`) and publishes the API on 8090 and PostgreSQL on 5434.
+Networks: `authbuddy-backend` (internal, PostgreSQL reachable as `postgres`); `finanzbuddy-identity` and `calendarbuddy-identity` (auth-service reachable as `auth`, one per product API so that each fetches the JWKS without sharing a network with the other product); `authbuddy-metrics` (scraped by the central Prometheus). The root bootstrap creates the external networks. No container publishes a host port.
+
+- Setup: copy `.env.example` to `.env`; the bootstrap generates `POSTGRES_PASSWORD` and creates `secrets/auth-signing-key.pem` when it is missing. Then run `scripts/homebuddy.sh up` in the root workspace.
+- Release: set `AUTHBUDDY_VERSION` in `.env` and run `scripts/homebuddy.sh up`. The file does not build, and it fails naming the variable when the variable is missing.
+- Local development: `scripts/homebuddy.sh up --build` builds `auth-service` from the working tree (tagged `authbuddy-auth-service:dev`). No host port is published; the database is reached with `docker exec`.
 - Secrets: the signing key is mounted as the Docker secret `auth_signing_key` and read through `AUTH_SIGNING_KEY_FILE`, so it never appears in the container environment or an image layer. `.env` and `secrets/` are ignored by Git. The mounted file must be readable by the container user; on a Linux host use `chmod 0644` on the file inside a `0700` directory, or inject the key through `AUTH_SIGNING_KEY` instead.
 - Image: multi-stage build (Maven, then a JRE-only Alpine image running as a non-root user).
 

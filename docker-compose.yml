@@ -1,41 +1,50 @@
-# authBuddy stack: PostgreSQL and auth-service.
+# authBuddy service file of the central homeBuddy project (openspec: adopt-auth-central-stack,
+# root change add-homebuddy-central-stack). The root docker-compose.yml includes this file and
+# starts it in the project `homebuddy`. Start the whole stack from the root workspace with
+# `scripts/homebuddy.sh up`; this file is not meant to run on its own.
 #
-# auth-service joins the external `homebuddy` network with the alias `auth`
-# (root capability homebuddy-deployment), so product UIs proxy /api/auth/ to
-# http://auth:8080/auth/ and product APIs read http://auth:8080/.well-known/jwks.json.
-# It is not published to the host and is not routed through Traefik. Create
-# the network once with `docker network create homebuddy`, or let the root
-# docker-compose.yml create it.
+# Networks (design decision 1):
+# - authbuddy-backend (internal): PostgreSQL and auth-service. PostgreSQL is reachable as `postgres`.
+# - finanzbuddy-identity and calendarbuddy-identity (internal, created by the root bootstrap):
+#   auth-service is reachable as `auth`, so the product APIs fetch the JWKS and the UIs proxy
+#   /api/auth/ to it.
+# - authbuddy-metrics (internal, created by the root bootstrap): the central Prometheus scrapes
+#   auth-service, and auth-service sends traces to the central collector.
 #
-# It also joins one internal-only identity network per product API with the
-# alias `auth`, so each API fetches the JWKS without sharing a network with
-# the other product (root capability homebuddy-deployment). Create them once
-# on every host, because Compose cannot create them:
-#   docker network create --internal finanzbuddy-identity
-#   docker network create --internal calendarbuddy-identity
+# Nothing is published on a host port, in any mode. Local builds come from the root build mode
+# (`scripts/homebuddy.sh up --build`).
 #
-# It also joins the internal-only network `authbuddy-metrics`, shared only with
-# the central Prometheus, which scrapes /actuator/prometheus on port 8080 (root
-# capability homebuddy-monitoring). Create it once on every host:
-#   docker network create --internal authbuddy-metrics
-# Over the same network it sends traces with OTLP/HTTP to the central collector
-# homebuddy-alloy:4318 (root capability homebuddy-tracing). Lower the sampling
-# probability with AUTH_SERVICE_TRACING_SAMPLING_PROBABILITY in .env.
-#
-# Production runs the released image pinned by AUTHBUDDY_VERSION (see .env.example):
-#   docker compose -f docker-compose.yml pull && docker compose -f docker-compose.yml up -d
-# Roll back by setting the previous released version and running the same commands.
-# Local development also loads docker-compose.override.yml automatically,
-# which publishes the host ports from the root port registry (API 8090,
-# PostgreSQL 5434).
-#
-# Secrets: the signing key is read from ./secrets/auth-signing-key.pem and
-# mounted as a Docker secret; neither it nor .env is committed.
+# Secrets: the signing key is read from ./secrets/auth-signing-key.pem, which the root bootstrap
+# creates when it is missing. Neither the key nor .env is committed.
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+# Baseline of root capability homebuddy-container-hardening, shared by every container here.
+x-hardening: &hardening
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  read_only: true
+  restart: unless-stopped
+  logging: *default-logging
+
 services:
-  postgres:
+  authbuddy-postgres:
+    <<: *hardening
     image: postgres:18-alpine
     container_name: authbuddy-postgres
-    restart: unless-stopped
+    # The image's postgres user. The data volume is owned by it, so no init container is needed.
+    user: "70:70"
+    tmpfs:
+      - /var/run/postgresql
+      - /tmp
+    mem_limit: 512m
+    pids_limit: 256
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-authbuddy}
       POSTGRES_USER: ${POSTGRES_USER:-authbuddy}
@@ -48,14 +57,26 @@ services:
       timeout: 5s
       retries: 10
     networks:
-      - default
+      authbuddy-backend:
+        aliases:
+          - postgres
 
-  auth-service:
+  authbuddy-auth-service:
+    <<: *hardening
     image: ghcr.io/rtcryo/authbuddy-auth-service:${AUTHBUDDY_VERSION:?Set AUTHBUDDY_VERSION to a released version (see .env.example)}
     container_name: authbuddy-auth-service
-    restart: unless-stopped
+    # Non-root user of the image.
+    user: app
+    # The group of the mounted signing key: on a Linux host only the host user and this
+    # group may read it (the root workspace's `init` sets it).
+    group_add:
+      - "52000"
+    tmpfs:
+      - /tmp
+    mem_limit: 768m
+    pids_limit: 512
     depends_on:
-      postgres:
+      authbuddy-postgres:
         condition: service_healthy
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-authbuddy}
@@ -77,10 +98,7 @@ services:
       retries: 10
       start_period: 40s
     networks:
-      default: {}
-      homebuddy:
-        aliases:
-          - auth
+      authbuddy-backend: {}
       finanzbuddy-identity:
         aliases:
           - auth
@@ -94,9 +112,8 @@ secrets:
     file: ./secrets/auth-signing-key.pem
 
 networks:
-  homebuddy:
-    external: true
-    name: homebuddy
+  authbuddy-backend:
+    internal: true
   finanzbuddy-identity:
     external: true
     name: finanzbuddy-identity
