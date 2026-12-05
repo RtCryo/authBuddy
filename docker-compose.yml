@@ -36,7 +36,7 @@ x-hardening: &hardening
 services:
   authbuddy-postgres:
     <<: *hardening
-    image: postgres:18-alpine
+    image: postgres:19-alpine
     container_name: authbuddy-postgres
     # The image's postgres user. The data volume is owned by it, so no init container is needed.
     user: "70:70"
