@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.0.0](https://github.com/RtCryo/authBuddy/compare/v1.0.0...v2.0.0) (2026-12-05)
+
+
+### ⚠ BREAKING CHANGES
+
+* **deploy:** join the central homeBuddy stack ([#19](https://github.com/RtCryo/authBuddy/issues/19))
+
+### Features
+
+* **auth-service:** export traces to the homeBuddy collector ([#13](https://github.com/RtCryo/authBuddy/issues/13)) ([6168b70](https://github.com/RtCryo/authBuddy/commit/6168b7095c6b4b93c73cf6800d4bb3d641ed9ed8))
+* **deploy:** join the central homeBuddy stack ([#19](https://github.com/RtCryo/authBuddy/issues/19)) ([11649ef](https://github.com/RtCryo/authBuddy/commit/11649ef0f978171b09e3a6781b7b82c7dac10c70))
+
+
+### Bug fixes
+
+* **deps:** update dependency org.springframework.boot:spring-boot-starter-parent to v4.2.0 ([#15](https://github.com/RtCryo/authBuddy/issues/15)) ([88206c1](https://github.com/RtCryo/authBuddy/commit/88206c1fe2967aa9bb4745eb63c7a1d3f031a914))
+
 ## 1.0.0 (2026-11-15)
 
 
