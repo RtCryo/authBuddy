@@ -2,7 +2,7 @@
 
 ## Why
 
-homeBuddy moves to one central Compose project (root change [`add-homebuddy-central-stack`](../../../../openspec/changes/add-homebuddy-central-stack/proposal.md)). authBuddy's own stack still joins the shared `homebuddy` network, publishes host ports through its override file, and names its services by short keys. The central stack needs authBuddy's containers on internal networks only, with container-name service keys and the shared hardening baseline, so that the identity service is reachable only by the product APIs and UIs that need it.
+homeBuddy moves to one central Compose project (root change [`add-homebuddy-central-stack`](https://github.com/RtCryo/homeBuddy/blob/main/openspec/changes/add-homebuddy-central-stack/proposal.md)). authBuddy's own stack still joins the shared `homebuddy` network, publishes host ports through its override file, and names its services by short keys. The central stack needs authBuddy's containers on internal networks only, with container-name service keys and the shared hardening baseline, so that the identity service is reachable only by the product APIs and UIs that need it.
 
 ## What Changes
 
