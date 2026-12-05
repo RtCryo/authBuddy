@@ -6,7 +6,7 @@ The export file contains password hashes. Treat it as a secret: keep it out of G
 
 ## Before you start
 
-- The external Docker network `homebuddy` exists (`docker network create homebuddy`, or the root `docker-compose.yml`), and so do the internal identity networks (`docker network create --internal finanzbuddy-identity` and `docker network create --internal calendarbuddy-identity`), plus the metrics network `docker network create --internal authbuddy-metrics`.
+- The central homeBuddy stack is up (`scripts/homebuddy.sh up` in the root workspace). The bootstrap creates the identity networks `finanzbuddy-identity` and `calendarbuddy-identity` and the metrics network `authbuddy-metrics`.
 - authBuddy is deployed with **`AUTH_REGISTRATION_ENABLED=false`**. Until the import and the finanzBuddy switch are finished, nobody can register, so nobody can claim an existing finanzBuddy email first.
 - finanzBuddy still runs its own sign-in. Do not switch it yet.
 
@@ -67,16 +67,14 @@ Running it again with the same file is safe: every row is reported as `skipped`.
 ## 3. Verify
 
 - `created + skipped` equals the number of users exported. If `invalid` is not `0`, find the affected rows in the finanzBuddy `users` table and fix them there, then re-export and re-run; rows already imported are skipped.
-- Sign in with a known finanzBuddy account against authBuddy and confirm `200` with a token. The production stack publishes no host port, so call the service from inside its container:
+- Sign in with a known finanzBuddy account against authBuddy and confirm `200` with a token. The stack publishes no host port, so call the service from inside its container:
 
   ```bash
-  docker compose -f docker-compose.yml exec -T auth-service \
+  docker exec authbuddy-auth-service \
     wget -q -O - --header 'Content-Type: application/json' \
     --post-data '{"email":"<known user>","password":"<known password>"}' \
     http://localhost:8080/auth/login
   ```
-
-  In local development (with `docker-compose.override.yml`) you can also call `http://localhost:8090/auth/login` from the host.
 
 ## 4. Clean up
 
