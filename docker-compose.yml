@@ -67,6 +67,10 @@ services:
     container_name: authbuddy-auth-service
     # Non-root user of the image.
     user: app
+    # The group of the mounted signing key: on a Linux host only the host user and this
+    # group may read it (the root workspace's `init` sets it).
+    group_add:
+      - "52000"
     tmpfs:
       - /tmp
     mem_limit: 768m

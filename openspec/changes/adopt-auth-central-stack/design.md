@@ -39,6 +39,8 @@ The PostgreSQL user matches the file ownership that the image uses, so the data 
 
 The signing key `./secrets/auth-signing-key.pem` is mounted only into `authbuddy-auth-service` (`homebuddy-container-hardening`, secret scope). The bootstrap creates the key when it is missing; this change does not change where the key lives.
 
+On a Linux host the bind-mounted signing key keeps the host's owner and mode, so the non-root user `app` needs a group that may read it. auth-service joins the group `52000` with `group_add`, and the root workspace's `init` gives that group read access (root capability `homebuddy-stack`, root design decision 4).
+
 ### 4. Client address for the rate limit
 
 The sign-in rate limit counts per client address as the edge received it (`AUTH_RATE_LIMIT_MAX_ATTEMPTS`). Requests reach `auth-service` through a product UI's `/api/auth/` proxy, which sets `X-Forwarded-For` from the edge (root decision 9). The service trusts forwarded headers only from loopback and `172.16.0.0/12`, so this change keeps that behavior; the root bootstrap gives the identity networks fixed subnets in that range. Root task 5.1 verifies that two clients behind the same proxy are limited separately. On Rancher Desktop the edge cannot tell home devices apart (root capability `homebuddy-edge`), so they share one counter there.

@@ -27,3 +27,10 @@
   - Result: The root configuration lists `authbuddy-auth-service` and `authbuddy-postgres`, neither with `ports`.
 - [x] 4.3 Run the root hardening check (root task 4.1) on this repository's containers and record the result.
   - Result: `scripts/ci/check-hardening.sh` passes both containers in the default and build modes, with no exception.
+
+## 5. Review findings
+
+- [x] 5.1 Add `group_add: ["52000"]` to auth-service so that it can read the signing key on a Linux host (root task 2.7).
+  - Result: On a Linux volume, auth-service reads the key after `init` and gets `Permission denied` with the key at owner-only.
+- [x] 5.2 Update `docs/MIGRATION.md` for the central stack: the new service key, an absolute path for the export file outside the repositories, and the order export, import, open registration.
+  - Result: With a disposable account, the import from the root workspace reports `created=1`, then `skipped=1`, and sign-in with the imported account answers 200. Both test accounts were deleted.
