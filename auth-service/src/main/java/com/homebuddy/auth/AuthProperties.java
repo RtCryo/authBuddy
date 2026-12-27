@@ -27,7 +27,7 @@ public record AuthProperties(
         String signingKeyFile,
         List<String> previousPublicKeys,
         @DefaultValue("homebuddy-auth") String issuer,
-        @DefaultValue({"finanzbuddy", "calendarbuddy"}) List<String> audiences,
+        @DefaultValue({"finanzbuddy", "calendarbuddy", "voicebuddy"}) List<String> audiences,
         @DefaultValue("86400000") long tokenExpirationMs,
         @DefaultValue("true") boolean registrationEnabled,
         @DefaultValue RateLimit rateLimit) {
