@@ -2,7 +2,7 @@
 
 ## Context
 
-See proposal.md. `auth-service` is a Spring Boot service with the actuator on port 8080 exposing only `health`, and a stateless security chain that denies everything except health, JWKS, register, and login. Product UIs proxy only `/api/auth/` to `http://auth:8080/auth/`, so actuator paths are not reachable from browsers. The root design is in [`add-homebuddy-monitoring`](https://github.com/RtCryo/homeBuddy/blob/main/openspec/changes/add-homebuddy-monitoring/design.md).
+See proposal.md. `auth-service` is a Spring Boot service with the actuator on port 8080 exposing only `health`, and a stateless security chain that denies everything except health, JWKS, register, and login. Product UIs proxy only `/api/auth/` to `http://auth:8080/auth/`, so actuator paths are not reachable from browsers. The root design is in [`add-homebuddy-monitoring`](https://github.com/RtCryo/homeBuddy/blob/main/openspec/changes/archive/2026-11-07-add-homebuddy-monitoring/design.md).
 
 ## Decisions
 

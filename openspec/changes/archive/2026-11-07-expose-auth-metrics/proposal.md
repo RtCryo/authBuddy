@@ -2,7 +2,7 @@
 
 ## Why
 
-The root change [`add-homebuddy-monitoring`](https://github.com/RtCryo/homeBuddy/blob/main/openspec/changes/add-homebuddy-monitoring/proposal.md) adds one central Prometheus and Grafana for every homeBuddy service. authBuddy, which every product depends on for sign-in, exposes no metrics today: `auth-service` publishes only `health` and has no Prometheus registry, so its availability, sign-in failures, and rate limiting are invisible.
+The root change [`add-homebuddy-monitoring`](https://github.com/RtCryo/homeBuddy/blob/main/openspec/changes/archive/2026-11-07-add-homebuddy-monitoring/proposal.md) adds one central Prometheus and Grafana for every homeBuddy service. authBuddy, which every product depends on for sign-in, exposes no metrics today: `auth-service` publishes only `health` and has no Prometheus registry, so its availability, sign-in failures, and rate limiting are invisible.
 
 ## What Changes
 

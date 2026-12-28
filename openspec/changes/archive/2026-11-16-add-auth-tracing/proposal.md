@@ -2,7 +2,7 @@
 
 ## Why
 
-The root change [`add-homebuddy-tracing`](https://github.com/RtCryo/homeBuddy/blob/main/openspec/changes/add-homebuddy-tracing/proposal.md) adds a central Tempo trace store behind the homeBuddy telemetry collector. Sign-in problems in a product UI involve authBuddy's token endpoint and the product API's JWKS lookup, but `auth-service` records no traces, so an operator cannot see how long authBuddy took or which request failed, and log lines cannot be matched to a request.
+The root change [`add-homebuddy-tracing`](https://github.com/RtCryo/homeBuddy/blob/main/openspec/changes/archive/2026-11-16-add-homebuddy-tracing/proposal.md) adds a central Tempo trace store behind the homeBuddy telemetry collector. Sign-in problems in a product UI involve authBuddy's token endpoint and the product API's JWKS lookup, but `auth-service` records no traces, so an operator cannot see how long authBuddy took or which request failed, and log lines cannot be matched to a request.
 
 ## What Changes
 
