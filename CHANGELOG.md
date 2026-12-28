@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.1.0](https://github.com/RtCryo/authBuddy/compare/v2.0.0...v2.1.0) (2026-12-28)
+
+
+### Features
+
+* issue the voicebuddy audience ([#23](https://github.com/RtCryo/authBuddy/issues/23)) ([c2dbf1f](https://github.com/RtCryo/authBuddy/commit/c2dbf1f2ecc14f0869409d5376597635a05daae4))
+
+
+### Bug fixes
+
+* **deps:** update dependency org.springframework.boot:spring-boot-starter-parent to v4.2.1 ([#22](https://github.com/RtCryo/authBuddy/issues/22)) ([64de7a4](https://github.com/RtCryo/authBuddy/commit/64de7a43ff8351a80e7488ff4f4ac02fe5a328d4))
+
 ## [2.0.0](https://github.com/RtCryo/authBuddy/compare/v1.0.0...v2.0.0) (2026-12-05)
 
 
