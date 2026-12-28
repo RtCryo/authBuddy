@@ -2,7 +2,7 @@
 
 ## Why
 
-The root change [`add-homebuddy-voice`](../../../../openspec/changes/add-homebuddy-voice/proposal.md) adds voiceBuddy, a new homeBuddy service. Per root capability `homebuddy-identity-contract`, a new service receives its audience from authBuddy and reaches authBuddy over its own identity network.
+The root change [`add-homebuddy-voice`](../../../../../openspec/changes/add-homebuddy-voice/proposal.md) adds voiceBuddy, a new homeBuddy service. Per root capability `homebuddy-identity-contract`, a new service receives its audience from authBuddy and reaches authBuddy over its own identity network.
 
 ## What Changes
 
