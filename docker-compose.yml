@@ -5,9 +5,9 @@
 #
 # Networks (design decision 1):
 # - authbuddy-backend (internal): PostgreSQL and auth-service. PostgreSQL is reachable as `postgres`.
-# - finanzbuddy-identity and calendarbuddy-identity (internal, created by the root bootstrap):
-#   auth-service is reachable as `auth`, so the product APIs fetch the JWKS and the UIs proxy
-#   /api/auth/ to it.
+# - finanzbuddy-identity, calendarbuddy-identity, and voicebuddy-identity (internal, created by the
+#   root bootstrap): auth-service is reachable as `auth`, so the product APIs and voiceBuddy fetch the
+#   JWKS, and the UIs and voiceBuddy forward /api/auth/ to it.
 # - authbuddy-metrics (internal, created by the root bootstrap): the central Prometheus scrapes
 #   auth-service, and auth-service sends traces to the central collector.
 #
@@ -105,6 +105,9 @@ services:
       calendarbuddy-identity:
         aliases:
           - auth
+      voicebuddy-identity:
+        aliases:
+          - auth
       authbuddy-metrics: {}
 
 secrets:
@@ -120,6 +123,9 @@ networks:
   calendarbuddy-identity:
     external: true
     name: calendarbuddy-identity
+  voicebuddy-identity:
+    external: true
+    name: voicebuddy-identity
   authbuddy-metrics:
     external: true
     name: authbuddy-metrics

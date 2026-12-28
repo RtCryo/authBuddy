@@ -22,11 +22,11 @@ When registration is enabled, the system SHALL create an account from an email u
 - **THEN** the system returns 403 and creates no account
 
 ### Requirement: Accounts sign in and receive tokens valid for all homeBuddy services
-`POST /auth/login` SHALL return `{ token, email }` for correct credentials and 401 otherwise without revealing which part was wrong. Tokens SHALL conform to the root `homebuddy-identity-contract`: RS256 JWTs with a key id, issuer `homebuddy-auth`, the account UUID as subject, the email, audiences `finanzbuddy` and `calendarbuddy`, and a configurable expiry. Repeated failed attempts SHALL be rate limited with 429.
+`POST /auth/login` SHALL return `{ token, email }` for correct credentials and 401 otherwise without revealing which part was wrong. Tokens SHALL conform to the root `homebuddy-identity-contract`: RS256 JWTs with a key id, issuer `homebuddy-auth`, the account UUID as subject, the email, audiences `finanzbuddy`, `calendarbuddy`, and `voicebuddy`, and a configurable expiry. Repeated failed attempts SHALL be rate limited with 429.
 
 #### Scenario: Sign in
 - **WHEN** an account signs in with correct credentials
-- **THEN** the returned token is accepted by finanzBuddy and calendarBuddy
+- **THEN** the returned token is accepted by finanzBuddy, calendarBuddy, and voiceBuddy
 
 #### Scenario: Wrong password
 - **WHEN** a sign-in uses a wrong password or unknown email

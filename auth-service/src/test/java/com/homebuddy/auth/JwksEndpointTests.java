@@ -57,7 +57,8 @@ class JwksEndpointTests extends IntegrationTest {
         assertThat(claims.getIssuer()).isEqualTo("homebuddy-auth");
         assertThat(claims.getSubject()).isEqualTo(accountId.toString());
         assertThat(claims.getStringClaim("email")).isEqualTo("family@example.com");
-        assertThat(claims.getAudience()).containsExactly("finanzbuddy", "calendarbuddy");
+        assertThat(claims.getAudience())
+                .containsExactly("finanzbuddy", "calendarbuddy", "voicebuddy");
         assertThat(claims.getExpirationTime().getTime() - claims.getIssueTime().getTime())
                 .isEqualTo(86_400_000L);
     }
