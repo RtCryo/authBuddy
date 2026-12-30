@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { getSession, isUnavailable } from '../api'
+import { isRefused } from '../api'
 import { browser } from '../browser'
 import { AuthLayout } from '../components/AuthLayout'
 import { productName } from '../products'
 
 /**
- * Stands at the address of an authorization that was refused or got no answer. Whether auth-service
- * answers the question for the session tells the two apart.
+ * Stands at the address of an authorization that was refused or got no answer. A page cannot read its
+ * own status in every browser, so the same authorization is asked for again.
  */
 export function AuthorizationPage() {
   const { search } = useLocation()
@@ -15,8 +15,8 @@ export function AuthorizationPage() {
   const [state, setState] = useState<'checking' | 'unavailable' | 'invalid'>('checking')
 
   useEffect(() => {
-    void getSession().then(answer => setState(isUnavailable(answer) ? 'unavailable' : 'invalid'))
-  }, [])
+    void isRefused(search).then(refused => setState(refused ? 'invalid' : 'unavailable'))
+  }, [search])
 
   if (state === 'checking') {
     return <AuthLayout eyebrow="Sign in" title="One moment" description="We are checking what went wrong."><p role="status">Checking…</p></AuthLayout>
@@ -24,7 +24,7 @@ export function AuthorizationPage() {
   if (state === 'unavailable') {
     return (
       <AuthLayout eyebrow="Sign in" title="Temporarily unavailable" description={`Signing in${product ? ` to ${product}` : ''} is temporarily unavailable.`}>
-        <div className="notice notice-error" role="alert">The sign-in service does not answer. Nothing is lost; try again in a moment.</div>
+        <div className="notice notice-error" role="alert">The sign-in service did not answer. Nothing is lost; try again in a moment.</div>
         <button className="button button-primary auth-submit" type="button" onClick={() => browser.replace(`/api/auth/authorize${search}`)}>Try again</button>
       </AuthLayout>
     )

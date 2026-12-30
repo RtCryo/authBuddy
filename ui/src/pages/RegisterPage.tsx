@@ -20,12 +20,11 @@ function checkPassword(password: string, confirm: string): Failure | null {
   return password === confirm ? null : { message: 'The passwords do not match.', field: 'confirm' }
 }
 
-export function RegisterPage() {
+export function RegisterPage({ email, setEmail }: { email: string, setEmail: (email: string) => void }) {
   const { search } = useLocation()
   const formNeeded = useFormNeeded()
   const proceed = useContinue()
   const product = productName(search)
-  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [failure, setFailure] = useState<Failure | null>(null)
@@ -33,7 +32,7 @@ export function RegisterPage() {
 
   function explain(answer: Answer): Failure {
     if (answer.status === 409) {
-      return { message: <>An account with this email already exists. <Link to={{ pathname: '/sign-in', search }} state={{ email }}>Sign in with it</Link></> }
+      return { message: <>An account with this email already exists. <Link to={{ pathname: '/sign-in', search }}>Sign in with it</Link></> }
     }
     if (answer.status === 400) return { message: 'Check the email address, and use a password of 8 to 72 characters.' }
     if (answer.status === 403) return { message: 'Creating accounts is turned off on this homeBuddy.' }

@@ -38,7 +38,7 @@ Sections 2 and 3 can run before calendarBuddy's reference is merged; section 4 n
 
 ## 6. Completion
 
-- [ ] 6.1 Run `./mvnw verify` in `auth-service/` (needs Docker; ask first), lint, tests, and build in `ui/`, and `openspec validate add-sign-in-service --strict`. Verify that all pass.
+- [x] 6.1 Run `./mvnw verify` in `auth-service/` (needs Docker; ask first), lint, tests, and build in `ui/`, and `openspec validate add-sign-in-service --strict`. Verify that all pass.
 - [ ] 6.2 Review the change for security with the scenarios of the root capability `homebuddy-single-sign-on` as a checklist. Verify that each one that concerns authBuddy has a test, and that open findings are fixed or accepted by the owner.
 - [ ] 6.3 With the owner's consent, start the local stack with the root branch. Verify that signing in at the auth host works under both bases and at 360 and 1440 px, that no accessibility violation is reported, and that all three products still sign in with their own forms.
 - [ ] 6.4 Archive the change, then open the pull request, to be merged together with the root part.

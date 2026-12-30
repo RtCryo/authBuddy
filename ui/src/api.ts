@@ -25,6 +25,17 @@ function sendCredentials(path: string, email: string, password: string) {
 }
 
 export const getSession = () => request('session', { signal: AbortSignal.timeout(5_000) })
+
+/** Asks for an authorization again without following it. Only 400 says that it is not valid. */
+export async function isRefused(search: string) {
+  try {
+    const response = await fetch(`/api/auth/authorize${search}`, { cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(5_000) })
+    return response.status === 400
+  } catch {
+    return false
+  }
+}
+
 export const signIn = (email: string, password: string) => sendCredentials('login', email, password)
 export const register = (email: string, password: string) => sendCredentials('register', email, password)
 export const signOut = () => request('logout', { method: 'POST' })

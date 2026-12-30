@@ -17,12 +17,11 @@ function explain(answer: Answer): Failure {
   return { message: 'We could not sign you in. Check your email and password and try again.' }
 }
 
-export function SignInPage() {
-  const { search, state } = useLocation() as { search: string, state: { email?: string, signedOut?: boolean } | null }
+export function SignInPage({ email, setEmail }: { email: string, setEmail: (email: string) => void }) {
+  const { search, state } = useLocation() as { search: string, state: { signedOut?: boolean } | null }
   const formNeeded = useFormNeeded()
   const proceed = useContinue()
   const product = productName(search)
-  const [email, setEmail] = useState(state?.email ?? '')
   const [password, setPassword] = useState('')
   const [failure, setFailure] = useState<Failure | null>(null)
   const [pending, setPending] = useState(false)
@@ -49,7 +48,7 @@ export function SignInPage() {
     >
       {!formNeeded ? <p role="status">Checking your sign-in…</p> :
         <form className="form-stack" onSubmit={submit}>
-          {state?.signedOut && !failure && <div className="notice notice-success" role="status">You are signed out of all homeBuddy products in this browser.</div>}
+          {state?.signedOut && !failure && <div className="notice notice-success" role="status">You are signed out of homeBuddy in this browser.</div>}
           {failure && <ErrorNotice failure={failure} />}
           <label className="field"><span>Email address</span>
             <input type="email" name="email" autoComplete="username" required value={email}

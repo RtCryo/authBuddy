@@ -8,7 +8,7 @@ import { NextIcon } from '../components/Icons'
 import type { Failure } from '../failure'
 import { productAddress, products } from '../products'
 
-export function OverviewPage() {
+export function OverviewPage({ forgetEmail }: { forgetEmail: () => void }) {
   const navigate = useNavigate()
   const [session, setSession] = useState<Answer | null>(null)
   const [failure, setFailure] = useState<Failure | null>(null)
@@ -26,7 +26,10 @@ export function OverviewPage() {
     setFailure(null)
     setPending(true)
     const answer = await signOut()
-    if (answer.status === 204) return navigate('/sign-in', { replace: true, state: { signedOut: true } })
+    if (answer.status === 204) {
+      forgetEmail()
+      return navigate('/sign-in', { replace: true, state: { signedOut: true } })
+    }
     setFailure({ message: 'Signing out did not succeed. You are still signed in. Try again in a moment.' })
     setPending(false)
   }
@@ -45,7 +48,7 @@ export function OverviewPage() {
     )
   }
   return (
-    <AuthLayout eyebrow="Your account" title="You are signed in" description={<>As <strong>{session.email}</strong>. All products open without signing in again.</>}>
+    <AuthLayout eyebrow="Your account" title="You are signed in" description={<>As <strong>{session.email}</strong>. Choose a product to open.</>}>
       <nav aria-label="Products">
         <ul className="product-list">
           {products.map(product => (
@@ -62,7 +65,7 @@ export function OverviewPage() {
         <button className="button button-secondary auth-submit" type="button" disabled={pending} aria-describedby="sign-out-hint" onClick={leave}>
           {pending ? 'Signing out…' : 'Sign out of all products'}
         </button>
-        <p id="sign-out-hint">This applies to this browser. Products that are already open follow within 15 minutes. Other devices stay signed in.</p>
+        <p id="sign-out-hint">This applies to this browser. Products that are already open follow within 15 minutes. Other devices stay signed in. A product that still shows its own sign-in form is signed out separately.</p>
       </div>
     </AuthLayout>
   )

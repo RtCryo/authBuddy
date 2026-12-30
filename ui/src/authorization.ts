@@ -13,18 +13,31 @@ export function useContinue() {
   }
 }
 
-/** True once it is clear that a form is needed. A browser that is signed in already continues instead. */
+/**
+ * True once it is clear that a form is needed. A browser that is signed in already continues instead,
+ * also when that happened in another tab while the form was open.
+ */
 export function useFormNeeded() {
   const [needed, setNeeded] = useState(false)
   const proceed = useContinue()
   useEffect(() => {
     let current = true
-    void getSession().then(answer => {
-      if (!current) return
-      if (answer.status === 200) proceed()
-      else setNeeded(true)
-    })
-    return () => { current = false }
+    const check = () => {
+      if (document.visibilityState === 'hidden') return
+      void getSession().then(answer => {
+        if (!current) return
+        if (answer.status === 200) proceed()
+        else setNeeded(true)
+      })
+    }
+    check()
+    window.addEventListener('focus', check)
+    document.addEventListener('visibilitychange', check)
+    return () => {
+      current = false
+      window.removeEventListener('focus', check)
+      document.removeEventListener('visibilitychange', check)
+    }
     // Once for each visit of the page.
     // eslint-disable-next-line react/exhaustive-deps
   }, [])

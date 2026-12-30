@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { BrowserRouter, MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { waitingTime } from './api'
@@ -14,7 +14,7 @@ const password = 'correct horse'
 const passwordField = /^Password/
 
 type Reply = { status: number, body?: object, headers?: Record<string, string> } | 'none'
-type Route = 'session' | 'login' | 'register' | 'logout'
+type Route = 'authorize' | 'session' | 'login' | 'register' | 'logout'
 let replies: Record<Route, Reply[]>
 let requests: { path: string, method: string, body?: unknown }[]
 let left: ReturnType<typeof vi.spyOn>
@@ -25,10 +25,10 @@ const sent = (route: Route) => requests.filter(request => request.path === `/api
 
 beforeEach(() => {
   requests = []
-  replies = { session: [{ status: 401 }], login: [], register: [], logout: [] }
+  replies = { authorize: [], session: [{ status: 401 }], login: [], register: [], logout: [] }
   vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
     requests.push({ path, method: init.method ?? 'GET', body: init.body ? JSON.parse(init.body as string) : undefined })
-    const list = replies[path.replace('/api/auth/', '') as Route]
+    const list = replies[path.replace('/api/auth/', '').replace(/\?.*/, '') as Route]
     const reply = list.length > 1 ? list.shift()! : list[0]
     if (!reply || reply === 'none') throw new TypeError('Failed to fetch')
     return new Response(reply.status === 204 ? null : JSON.stringify(reply.body ?? {}), { status: reply.status, headers: reply.headers })
@@ -102,6 +102,17 @@ describe('signing in', () => {
     cleanup()
     open('/sign-in')
     expect(await screen.findByRole('heading', { name: 'You are signed in' })).toBeInTheDocument()
+  })
+
+  it('continues when the user signed in in another tab meanwhile', async () => {
+    answers('session', { status: 401 }, { status: 401 }, { status: 200, body: { email } })
+    open(`/sign-in${authorization}`)
+    await userEvent.type(await screen.findByLabelText('Email address'), email)
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
+    expect(left).not.toHaveBeenCalled()
+    expect(screen.getByLabelText('Email address')).toHaveValue(email)
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+    await vi.waitFor(() => expect(left).toHaveBeenCalledExactlyOnceWith(`/api/auth/authorize${authorization}`))
   })
 
   it('links to creating an account and back without losing the product', async () => {
@@ -262,6 +273,17 @@ describe('creating an account', () => {
     expect(screen.getByText('calendarBuddy')).toBeInTheDocument()
   })
 
+  it('keeps the email out of the browser history', async () => {
+    answers('register', { status: 409 })
+    window.history.replaceState(null, '', '/register')
+    render(<BrowserRouter><App /></BrowserRouter>)
+    await createAccount()
+    await userEvent.click(await screen.findByRole('link', { name: 'Sign in with it' }))
+    expect(await screen.findByLabelText('Email address')).toHaveValue(email)
+    expect(window.location.pathname).toBe('/sign-in')
+    expect(JSON.stringify(window.history.state) + window.location.href).not.toContain(email)
+  })
+
   it.each<[string, Reply, string]>([
     ['disabled registration', { status: 403 }, 'Creating accounts is turned off'],
     ['input that is not valid', { status: 400 }, 'Check the email address'],
@@ -307,10 +329,21 @@ describe('the overview', () => {
     answers('session', signedIn, { status: 401 })
     answers('logout', { status: 204 })
     open('/')
+    expect(await screen.findByText(/still shows its own sign-in form is signed out separately/)).toBeInTheDocument()
     await userEvent.click(await screen.findByRole('button', { name: 'Sign out of all products' }))
     expect(await screen.findByText(/You are signed out/)).toHaveAttribute('role', 'status')
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
     expect(sent('logout')).toEqual([{ path: '/api/auth/logout', method: 'POST', body: undefined }])
+  })
+
+  it('does not offer the email to the next person after signing out', async () => {
+    answers('session', { status: 401 }, signedIn, { status: 401 })
+    answers('login', { status: 200, body: { email } })
+    answers('logout', { status: 204 })
+    open('/sign-in')
+    await signIn()
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out of all products' }))
+    expect(await screen.findByLabelText('Email address')).toHaveValue('')
   })
 
   it.each<[string, Reply]>([['no answer', 'none'], ['a server error', { status: 503 }], ['a refusal', { status: 403 }]])(
@@ -337,6 +370,7 @@ describe('an authorization that shows the application', () => {
   it.each<[string, Reply]>([['signed out', { status: 401 }], ['signed in', { status: 200, body: { email } }]])(
     'explains a link that is not valid while %s', async (_, reply) => {
       answers('session', reply)
+      answers('authorize', { status: 400 })
       open('/api/auth/authorize?client_id=calendarbuddy&redirect_uri=https%3A%2F%2Fexample.com%2F')
       expect(await screen.findByRole('heading', { name: 'This link is not valid' })).toBeInTheDocument()
       expect(document.body).not.toHaveTextContent('example.com')
@@ -344,9 +378,9 @@ describe('an authorization that shows the application', () => {
       expect(left).not.toHaveBeenCalled()
     })
 
-  it.each<[string, Reply]>([['does not answer', 'none'], ['is stopped', { status: 502 }], ['has no database', { status: 500 }]])(
+  it.each<[string, Reply]>([['does not answer', 'none'], ['is stopped', { status: 502 }], ['has no database', { status: 500 }], ['is back already', { status: 303 }]])(
     'offers the same authorization again when auth-service %s', async (_, reply) => {
-      answers('session', reply)
+      answers('authorize', reply)
       open(`/api/auth/authorize${authorization}`)
       expect(await screen.findByText('Signing in to calendarBuddy is temporarily unavailable.')).toBeInTheDocument()
       await userEvent.click(button('Try again'))
