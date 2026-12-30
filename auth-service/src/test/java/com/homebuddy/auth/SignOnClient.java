@@ -170,6 +170,24 @@ final class SignOnClient {
         }
     }
 
+    /** The raw answer to a form, which auth-service does not expect anywhere. */
+    String rawForm(String path, String origin, String body) throws Exception {
+        try (Socket socket = new Socket("localhost", port)) {
+            String request =
+                    "POST "
+                            + path
+                            + " HTTP/1.1\r\nHost: localhost\r\nOrigin: "
+                            + origin
+                            + "\r\nContent-Type: application/x-www-form-urlencoded"
+                            + "\r\nContent-Length: "
+                            + body.length()
+                            + "\r\nConnection: close\r\n\r\n"
+                            + body;
+            socket.getOutputStream().write(request.getBytes(StandardCharsets.US_ASCII));
+            return new String(socket.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        }
+    }
+
     Reply register(String email, String origin, String cookie) throws Exception {
         return send(
                 "POST", "/auth/register", origin, cookie, HttpSupport.credentials(email, PASSWORD));

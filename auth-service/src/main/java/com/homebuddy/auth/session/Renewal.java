@@ -30,6 +30,10 @@ class Renewal {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    /** Set when its code was presented again. The cookie then only serves to sign out. */
+    @Column(name = "ended_at")
+    private Instant endedAt;
+
     protected Renewal() {}
 
     Renewal(String tokenHash, UUID sessionId, Product product, Instant now) {
@@ -45,6 +49,10 @@ class Renewal {
 
     UUID getSessionId() {
         return sessionId;
+    }
+
+    boolean hasEnded() {
+        return endedAt != null;
     }
 
     boolean belongsTo(Product product) {

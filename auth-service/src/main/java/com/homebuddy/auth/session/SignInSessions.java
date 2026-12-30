@@ -10,6 +10,7 @@ import jakarta.persistence.EntityManager;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -139,7 +140,7 @@ public class SignInSessions {
             return new Refused<>();
         }
         if (codes.use(codeHash, now) == 0) {
-            codes.findRenewalId(codeHash).ifPresent(renewals::end);
+            codes.findRenewalId(codeHash).ifPresent(id -> renewals.end(id, now));
             log.warn("An authorization code was presented again; its renewal has ended");
             return new Refused<>();
         }
@@ -175,7 +176,9 @@ public class SignInSessions {
         if (!belongsTo(host, renewal, session)) {
             return new OtherHost<>();
         }
-        if (!session.isActiveAt(now)) {
+        if (renewal.hasEnded()
+                || !session.isActiveAt(now)
+                || sessions.keep(session.getId()).isEmpty()) {
             return new Refused<>();
         }
         recordUse(session, now);
@@ -183,11 +186,22 @@ public class SignInSessions {
     }
 
     /**
-     * Ends the session of a product's renewal cookie; refused when there is none, which is no error
-     * for signing out.
+     * Ends the session of every given renewal cookie, also of one that no longer renews; refused
+     * when there is none, which is no error for signing out.
      */
     @Transactional
-    Outcome<Void> signOut(ProductHost host, String renewalCookie) {
+    Outcome<Void> signOut(ProductHost host, List<String> renewalCookies) {
+        Outcome<Void> outcome = new Refused<>();
+        for (String cookie : renewalCookies) {
+            Outcome<Void> single = signOut(host, cookie);
+            if (!(outcome instanceof Granted) && !(single instanceof Refused)) {
+                outcome = single;
+            }
+        }
+        return outcome;
+    }
+
+    private Outcome<Void> signOut(ProductHost host, String renewalCookie) {
         Renewal renewal = findRenewal(renewalCookie).orElse(null);
         SignInSession session =
                 renewal == null ? null : sessions.findById(renewal.getSessionId()).orElse(null);

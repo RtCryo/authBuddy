@@ -54,16 +54,16 @@ If the browser already has a session, it is ended when the new one starts. Other
 |---|---|
 | `sign_in_sessions` | `id`, `token_hash` (unique), `account_id`, `base`, `created_at`, `last_used_at` |
 | `authorization_codes` | `code_hash`, `session_id`, `client`, `redirect_uri`, `code_challenge`, `expires_at`, `used_at`, `renewal_id` |
-| `renewals` | `id`, `token_hash` (unique), `session_id`, `client`, `created_at` |
+| `renewals` | `id`, `token_hash` (unique), `session_id`, `client`, `created_at`, `ended_at` |
 
 Codes and renewals are deleted with their session through the foreign key. `base` keeps the group of hosts apart: an authorization for a `localhost` product needs a session from `auth.localhost`.
 
-- **Exchange** marks the code as used with one conditional `UPDATE`, so of two parallel exchanges only one succeeds. A second use deletes the renewal named by `renewal_id`. A wrong verifier uses up the code.
+- **Exchange** marks the code as used with one conditional `UPDATE`, so of two parallel exchanges only one succeeds. A second use sets `ended_at` on the renewal named by `renewal_id`: its cookie no longer renews, but signing out with it still ends the session. A wrong verifier uses up the code.
 - **Renewal** reads session and renewal in one transaction and writes `last_used_at` at most once an hour, because ten tabs would otherwise write the same row all day. 30 days are not measured more precisely than that.
 - **A repeated sign-in of a product** adds a renewal and leaves older ones of the same session. Two tabs may finish at the same time, and it is not known whose cookie the browser keeps.
 - **Cleanup** runs hourly and deletes expired sessions and codes older than one hour. Until then a used code is still recognized. Validity never depends on the cleanup.
 
-A refused renewal does not remove the cookie: another tab may have received a new one a moment before.
+A refused renewal does not remove the cookie: another tab may have received a new one a moment before. A request with two renewal cookies does not renew, because a sibling host can set one for the parent domain; signing out ends the session of each.
 
 ### 6. Token lifetime
 

@@ -3,6 +3,8 @@ package com.homebuddy.auth.session;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Duration;
+import java.util.Arrays;
+import java.util.List;
 import org.springframework.http.ResponseCookie;
 
 /** The two cookies of single sign-on. Neither has a {@code Domain}, so each stays on its host. */
@@ -18,10 +20,19 @@ public final class SessionCookies {
 
     /** The session cookie of the request, or {@code null}. */
     public static String session(HttpServletRequest request) {
-        return read(request, SESSION);
+        return single(request, SESSION);
     }
 
+    /**
+     * The renewal cookie of the request, or {@code null}. A sibling host can set a cookie of the
+     * same name for the parent domain, and nothing tells the two apart, so neither is used then.
+     */
     static String renewal(HttpServletRequest request) {
+        return single(request, RENEWAL);
+    }
+
+    /** Every renewal cookie of the request. Signing out ends the sign-in of each. */
+    static List<String> renewals(HttpServletRequest request) {
         return read(request, RENEWAL);
     }
 
@@ -59,14 +70,18 @@ public final class SessionCookies {
         return ResponseCookie.from(name, value).httpOnly(true).secure(true).maxAge(maxAge);
     }
 
-    private static String read(HttpServletRequest request, String name) {
-        if (request.getCookies() != null) {
-            for (Cookie cookie : request.getCookies()) {
-                if (cookie.getName().equals(name)) {
-                    return cookie.getValue();
-                }
-            }
-        }
-        return null;
+    private static String single(HttpServletRequest request, String name) {
+        List<String> values = read(request, name);
+        return values.size() == 1 ? values.getFirst() : null;
+    }
+
+    private static List<String> read(HttpServletRequest request, String name) {
+        Cookie[] cookies = request.getCookies();
+        return cookies == null
+                ? List.of()
+                : Arrays.stream(cookies)
+                        .filter(cookie -> cookie.getName().equals(name))
+                        .map(Cookie::getValue)
+                        .toList();
     }
 }

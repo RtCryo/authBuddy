@@ -402,6 +402,49 @@ class SingleSignOnTests extends IntegrationTest {
         assertThat(client.refresh(CALENDAR, renewal).status()).isEqualTo(401);
         assertThat(client.refresh(CALENDAR, other).status()).isEqualTo(200);
         assertThat(client.session(session).status()).isEqualTo(200);
+
+        // The product still holds the ended cookie, and signing out with it ends the sign-in.
+        assertThat(client.logout(CALENDAR, RENEWAL, renewal).status()).isEqualTo(204);
+        assertThat(client.session(session).status()).isEqualTo(401);
+        assertThat(client.refresh(CALENDAR, other).status()).isEqualTo(401);
+    }
+
+    @Test
+    void aFieldOfTheWrongTypeStillUsesUpTheCode() throws Exception {
+        String session = client.signIn(newEmail());
+        Flow flow = Flow.calendar();
+        String code = client.authorize(flow, session).code();
+
+        String body = "{\"code\":\"" + code + "\",\"codeVerifier\":{}}";
+        assertThat(client.send("POST", "/auth/token", CALENDAR, null, body).status())
+                .isEqualTo(400);
+
+        assertThat(client.exchange(flow, code).status()).isEqualTo(400);
+    }
+
+    @Test
+    void aMalformedFormGetsTheAnswersOfAnyOtherRefusal() throws Exception {
+        assertThat(client.rawForm("/auth/token", CALENDAR, "code=x%ZZ"))
+                .startsWith("HTTP/1.1 400")
+                .contains("The code is not valid");
+        assertThat(client.rawForm("/auth/token", "https://example.com", "code=x%ZZ"))
+                .startsWith("HTTP/1.1 403");
+    }
+
+    @Test
+    void aSecondRenewalCookieFromASiblingHostIsNeverUsed() throws Exception {
+        String own = client.signIn(newEmail());
+        String foreign = client.signIn(newEmail());
+        String ownRenewal = client.open(Flow.calendar(), own);
+        String foreignRenewal = client.open(Flow.calendar(), foreign);
+        String both = RENEWAL + "=" + foreignRenewal + "; " + RENEWAL + "=" + ownRenewal;
+
+        assertThat(client.send("POST", "/auth/refresh", CALENDAR, both, null).status())
+                .isEqualTo(401);
+
+        assertThat(client.send("POST", "/auth/logout", CALENDAR, both, null).status())
+                .isEqualTo(204);
+        assertThat(client.session(own).status()).isEqualTo(401);
     }
 
     @Test

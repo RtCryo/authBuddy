@@ -65,7 +65,7 @@ The `Origin` of `POST /auth/login` and `/auth/register` decides the answer. `htt
 |---|---|
 | `sign_in_sessions` | `id`, `token_hash` (unique), `account_id`, `base`, `created_at`, `last_used_at` |
 | `authorization_codes` | `code_hash`, `session_id`, `client`, `redirect_uri`, `code_challenge`, `expires_at`, `used_at`, `renewal_id` |
-| `renewals` | `id`, `token_hash` (unique), `session_id`, `client`, `created_at` |
+| `renewals` | `id`, `token_hash` (unique), `session_id`, `client`, `created_at`, `ended_at` (its code was presented again) |
 
 Values are 32 random bytes in Base64url and are stored only as SHA-256 hashes. Codes and renewals are deleted with their session.
 
@@ -73,12 +73,12 @@ Values are 32 random bytes in Base64url and are stored only as SHA-256 hashes. C
 
 | What | Lifetime |
 |---|---|
-| Code | 60 seconds, one use; a second use deletes the renewal of the first |
+| Code | 60 seconds, one use; a second use ends the renewal of the first, whose cookie then only signs out |
 | Token from the exchange or a renewal | 15 minutes, a constant |
 | Session | 30 days without use, 90 days in total; the last use is recorded at most once an hour |
 | Cookies | `__Host-homebuddy-session` at the auth host (`SameSite=Lax`) and `__Secure-homebuddy-renewal` at each product (`SameSite=Strict`, `Path=/api/auth/`), both until the session's 90 days are over |
 
-An exchange claims its code with one conditional `UPDATE`, so of two parallel ones at most one succeeds. Transactions lock the session before its codes and renewals, so signing out and a renewal cannot cross. `SessionCleanup` deletes expired sessions and old codes every hour, in server mode only; whether a credential is valid never depends on it. A refused renewal leaves the cookie alone, because another tab may just have received a new one.
+An exchange claims its code with one conditional `UPDATE`, so of two parallel ones at most one succeeds. Transactions lock the session before its codes and renewals, so signing out and a renewal cannot cross. `SessionCleanup` deletes expired sessions and old codes every hour, in server mode only; whether a credential is valid never depends on it. A refused renewal leaves the cookie alone, because another tab may just have received a new one. When a request carries two renewal cookies, neither renews, because a sibling host could have set one of them for the parent domain; signing out ends both.
 
 ## Tokens and keys
 
