@@ -14,6 +14,15 @@ export function useContinue() {
 }
 
 /**
+ * Whether a link between the two forms replaces the history entry. Within an authorization it does:
+ * after success the callback takes the place of this one entry, so that Back does not return to the
+ * other form, which would send a signed-in browser to the callback a second time.
+ */
+export function useReplaceBetweenForms() {
+  return new URLSearchParams(useLocation().search).has('client_id')
+}
+
+/**
  * True once it is clear that a form is needed. A browser that is signed in already continues instead,
  * also when that happened in another tab while the form was open.
  */

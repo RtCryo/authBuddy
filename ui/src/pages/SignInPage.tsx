@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { isUnavailable, signIn, waitingTime } from '../api'
 import type { Answer } from '../api'
-import { useContinue, useFormNeeded } from '../authorization'
+import { useContinue, useFormNeeded, useReplaceBetweenForms } from '../authorization'
 import { AuthLayout } from '../components/AuthLayout'
 import { ErrorNotice } from '../components/ErrorNotice'
 import { invalidWhen } from '../failure'
@@ -21,6 +21,7 @@ export function SignInPage({ email, setEmail }: { email: string, setEmail: (emai
   const { search, state } = useLocation() as { search: string, state: { signedOut?: boolean } | null }
   const formNeeded = useFormNeeded()
   const proceed = useContinue()
+  const replace = useReplaceBetweenForms()
   const product = productName(search)
   const [password, setPassword] = useState('')
   const [failure, setFailure] = useState<Failure | null>(null)
@@ -44,7 +45,7 @@ export function SignInPage({ email, setEmail }: { email: string, setEmail: (emai
       description={product
         ? <>Continue to <strong>{product}</strong> with your homeBuddy account. It opens all homeBuddy products.</>
         : 'Use your homeBuddy account. It opens all homeBuddy products.'}
-      footer={formNeeded && <>New to homeBuddy? <Link to={{ pathname: '/register', search }}>Create an account</Link></>}
+      footer={formNeeded && <>New to homeBuddy? <Link replace={replace} to={{ pathname: '/register', search }}>Create an account</Link></>}
     >
       {!formNeeded ? <p role="status">Checking your sign-in…</p> :
         <form className="form-stack" onSubmit={submit}>
