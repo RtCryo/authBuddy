@@ -2,7 +2,7 @@
 
 ## Context
 
-The flow, cookies, lifetimes, and the separate container are decided in the root [design](../../../../openspec/changes/add-single-sign-on/design.md) and not repeated. This document covers what authBuddy decides itself.
+The flow, cookies, lifetimes, and the separate container are decided in the root [design](../../../../../openspec/changes/add-single-sign-on/design.md) and not repeated. This document covers what authBuddy decides itself.
 
 auth-service is stateless today: Spring Security permits four paths and denies everything else, `Clock` is injected, and `AttemptLimiter` counts by address and email. The products' nginx passes the `Origin` header on; voiceBuddy's server does not.
 
