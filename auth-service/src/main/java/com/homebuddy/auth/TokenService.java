@@ -19,8 +19,8 @@ import org.springframework.stereotype.Service;
 @ServerMode
 public class TokenService {
 
-    /** Lifetime in single sign-on. A constant, because the root contract limits it. */
-    public static final Duration SHORT_LIFETIME = Duration.ofMinutes(15);
+    /** Lifetime of every token. A constant, because the root contract limits it. */
+    public static final Duration LIFETIME = Duration.ofMinutes(15);
 
     private final SigningKeys keys;
     private final AuthProperties properties;
@@ -34,20 +34,8 @@ public class TokenService {
         this.metrics = metrics;
     }
 
-    /**
-     * Returns a token with the configured lifetime, for products that still send a password
-     * themselves.
-     */
+    /** Returns a token for a sign-in session, which lives for {@link #LIFETIME}. */
     public String issue(UUID accountId, String email) {
-        return issue(accountId, email, Duration.ofMillis(properties.tokenExpirationMs()));
-    }
-
-    /** Returns a token for single sign-on, which lives for {@link #SHORT_LIFETIME}. */
-    public String issueShortLived(UUID accountId, String email) {
-        return issue(accountId, email, SHORT_LIFETIME);
-    }
-
-    private String issue(UUID accountId, String email, Duration lifetime) {
         Instant now = clock.instant();
         JWTClaimsSet claims =
                 new JWTClaimsSet.Builder()
@@ -56,7 +44,7 @@ public class TokenService {
                         .audience(properties.audiences())
                         .claim("email", email)
                         .issueTime(Date.from(now))
-                        .expirationTime(Date.from(now.plus(lifetime)))
+                        .expirationTime(Date.from(now.plus(LIFETIME)))
                         .build();
         JWSHeader header =
                 new JWSHeader.Builder(JWSAlgorithm.RS256)

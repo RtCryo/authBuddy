@@ -20,10 +20,12 @@ final class HttpSupport {
 
     private HttpSupport() {}
 
-    static Reply post(int port, String path, String json) throws Exception {
+    /** Posts JSON the way the sign-in pages do, which is the only way to register or sign in. */
+    static Reply postAtAuthHost(int port, String path, String json) throws Exception {
         HttpRequest request =
                 HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
                         .header("Content-Type", "application/json")
+                        .header("Origin", SignOnClient.AUTH)
                         .POST(HttpRequest.BodyPublishers.ofString(json))
                         .build();
         HttpResponse<String> response =

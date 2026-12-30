@@ -65,14 +65,7 @@ Running it again with the same file is safe: every row is reported as `skipped`.
 ## 3. Verify
 
 - `created + skipped` equals the number of users exported. If `invalid` is not `0`, correct the affected rows in the export file or in the earlier finanzBuddy database, and run the import again; rows already imported are skipped.
-- Sign in with a known finanzBuddy account against authBuddy and confirm `200` with a token. The stack publishes no host port, so call the service from inside its container:
-
-  ```bash
-  docker exec authbuddy-auth-service \
-    wget -q -O - --header 'Content-Type: application/json' \
-    --post-data '{"email":"<known user>","password":"<known password>"}' \
-    http://localhost:8080/auth/login
-  ```
+- Open `https://auth.<HOMEBUDDY_DOMAIN>/` (or `https://auth.localhost/` on the homeBuddy computer), sign in with a known finanzBuddy account, and confirm that the page says you are signed in. Sign out there again. Signing in works while registration is disabled.
 
 ## 4. Clean up
 

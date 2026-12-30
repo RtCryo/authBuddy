@@ -161,10 +161,10 @@ class SessionController {
 
     private TokenResponse issue(SignInSessions.Identity identity) {
         return new TokenResponse(
-                tokens.issueShortLived(identity.accountId(), identity.email()),
+                tokens.issue(identity.accountId(), identity.email()),
                 identity.email(),
                 identity.accountId(),
-                TokenService.SHORT_LIFETIME.toSeconds());
+                TokenService.LIFETIME.toSeconds());
     }
 
     /** Reads each field on its own, so that a wrong one does not hide the code to use up. */
