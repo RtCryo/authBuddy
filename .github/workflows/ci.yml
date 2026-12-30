@@ -22,6 +22,7 @@ jobs:
       pull-requests: read
     outputs:
       auth-service: ${{ steps.filter.outputs.auth-service }}
+      ui: ${{ steps.filter.outputs.ui }}
       compose: ${{ steps.filter.outputs.compose }}
       openspec: ${{ steps.filter.outputs.openspec }}
     steps:
@@ -37,6 +38,10 @@ jobs:
           filters: |
             auth-service:
               - 'auth-service/**'
+              - '.github/workflows/ci.yml'
+              - 'release-please-config.json'
+            ui:
+              - 'ui/**'
               - '.github/workflows/ci.yml'
               - 'release-please-config.json'
             compose:
@@ -75,25 +80,73 @@ jobs:
       - name: Verify
         run: ./mvnw -B verify
 
-  image:
-    name: Image auth-service
+  ui:
+    name: ui
     needs: changes
-    if: needs.changes.outputs.auth-service == 'true' || github.event_name == 'push'
+    if: needs.changes.outputs.ui == 'true' || github.event_name == 'push'
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ui
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+  image:
+    name: Image ${{ matrix.component }}
+    needs: changes
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [auth-service, ui]
+    steps:
+      - name: Skip when the component did not change
+        id: gate
+        env:
+          CHANGED: ${{ needs.changes.outputs[matrix.component] }}
+        run: |
+          if [ "$CHANGED" = "true" ] || [ "${{ github.event_name }}" = "push" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout
+        if: steps.gate.outputs.run == 'true'
+        uses: actions/checkout@v7
+
       - name: Set up Docker Buildx
+        if: steps.gate.outputs.run == 'true'
         uses: docker/setup-buildx-action@v4
 
       - name: Build the image without pushing it
+        if: steps.gate.outputs.run == 'true'
         uses: docker/build-push-action@v7
         with:
-          context: auth-service
+          context: ${{ matrix.component }}
           push: false
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=${{ matrix.component }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.component }}
 
   compose:
     name: Compose configuration
@@ -136,7 +189,7 @@ jobs:
   ci:
     name: ci
     if: always()
-    needs: [changes, auth-service, image, compose, openspec]
+    needs: [changes, auth-service, ui, image, compose, openspec]
     runs-on: ubuntu-latest
     steps:
       - name: Check the results of the needed jobs

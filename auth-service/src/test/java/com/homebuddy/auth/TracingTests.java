@@ -4,6 +4,7 @@ import static com.homebuddy.auth.HttpSupport.credentials;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import com.homebuddy.auth.SignOnClient.Flow;
 import io.micrometer.registry.otlp.OtlpMeterRegistry;
 import io.micrometer.tracing.Span;
 import io.micrometer.tracing.Tracer;
@@ -103,6 +104,97 @@ class TracingTests extends IntegrationTest {
                         Pattern.quote("[" + TRACE_ID + "-")
                                 + "[0-9a-f]{16}\\].*Sign-in rejected: invalid credentials")
                 .doesNotContain(email);
+    }
+
+    @Test
+    void spansLogsAndErrorsOfSingleSignOnHoldNoCredentials(CapturedOutput output) throws Exception {
+        SignOnClient client = new SignOnClient(port);
+        Flow flow = Flow.calendar();
+        String state = "state-" + UUID.randomUUID();
+        String email = SignOnClient.newEmail();
+        String session = client.signIn(email);
+        String authorize = "/auth/authorize" + flow.query(state);
+        String cookie = SignOnClient.SESSION + "=" + session;
+        String code = client.send("GET", authorize, null, cookie, null).code();
+        var exchange = client.exchange(flow, code);
+        String renewal = exchange.cookie();
+        String token = (String) exchange.json().get("token");
+        String renewed =
+                (String) client.refresh(SignOnClient.CALENDAR, renewal).json().get("token");
+        String guess = Flow.newVerifier();
+        String redirect = "https://calendar.example.com/" + UUID.randomUUID();
+        List<SignOnClient.Reply> refusals =
+                List.of(
+                        client.send("GET", authorize + "&state=x", null, cookie, null),
+                        client.send(
+                                "GET",
+                                authorize.replaceAll(
+                                        "redirect_uri=[^&]*", "redirect_uri=" + redirect),
+                                null,
+                                cookie,
+                                null),
+                        client.exchange(flow, code),
+                        client.send(
+                                "POST",
+                                "/auth/token",
+                                SignOnClient.CALENDAR,
+                                null,
+                                flow.exchange(code, guess)),
+                        client.send(
+                                "POST",
+                                "/auth/token",
+                                SignOnClient.CALENDAR,
+                                null,
+                                "{\"code\":\"" + code + "\",\"codeVerifier\":" + guess),
+                        client.send("POST", "/auth/token", null, null, flow.exchange(code)),
+                        client.refresh(SignOnClient.CALENDAR, renewal),
+                        client.refresh(null, renewal),
+                        client.logout(null, SignOnClient.RENEWAL, renewal));
+        String malformed = client.rawGet(authorize.replace(state, state + "%ZZ"), cookie);
+        assertThat(client.logout(SignOnClient.AUTH, SignOnClient.SESSION, session).status())
+                .isEqualTo(204);
+        await().atMost(Duration.ofSeconds(10))
+                .until(
+                        () ->
+                                exported.spans.stream()
+                                        .anyMatch(
+                                                s ->
+                                                        s.getName().contains("/auth/logout")
+                                                                && s.getAttributes()
+                                                                        .toString()
+                                                                        .contains("204")));
+
+        String[] secrets = {
+            session,
+            code,
+            renewal,
+            token,
+            renewed,
+            flow.verifier(),
+            guess,
+            state,
+            redirect,
+            flow.challenge(),
+            flow.callback(),
+            email,
+            "code_challenge"
+        };
+        assertThat(refusals)
+                .allSatisfy(
+                        reply -> {
+                            assertThat(reply.status()).isBetween(400, 403);
+                            assertThat(reply.body()).doesNotContain(secrets);
+                        });
+        assertThat(malformed).startsWith("HTTP/1.1 400").doesNotContain(secrets);
+        assertThat(output.getAll()).doesNotContain(secrets);
+        assertThat(exported.spans).isNotEmpty();
+        assertThat(exported.spans)
+                .allSatisfy(span -> assertThat(span.toString()).doesNotContain(secrets));
+        assertThat(exported.spans)
+                .extracting(SpanData::getName)
+                .anyMatch(name -> name.contains("/auth/authorize"))
+                .anyMatch(name -> name.contains("/auth/token"))
+                .anyMatch(name -> name.contains("/auth/refresh"));
     }
 
     @Test
