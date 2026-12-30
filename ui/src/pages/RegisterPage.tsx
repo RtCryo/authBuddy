@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { isUnavailable, register, waitingTime } from '../api'
 import type { Answer } from '../api'
-import { useContinue, useFormNeeded } from '../authorization'
+import { useContinue, useFormNeeded, useReplaceBetweenForms } from '../authorization'
 import { AuthLayout } from '../components/AuthLayout'
 import { ErrorNotice } from '../components/ErrorNotice'
 import { invalidWhen } from '../failure'
@@ -24,6 +24,7 @@ export function RegisterPage({ email, setEmail }: { email: string, setEmail: (em
   const { search } = useLocation()
   const formNeeded = useFormNeeded()
   const proceed = useContinue()
+  const replace = useReplaceBetweenForms()
   const product = productName(search)
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -32,7 +33,7 @@ export function RegisterPage({ email, setEmail }: { email: string, setEmail: (em
 
   function explain(answer: Answer): Failure {
     if (answer.status === 409) {
-      return { message: <>An account with this email already exists. <Link to={{ pathname: '/sign-in', search }}>Sign in with it</Link></> }
+      return { message: <>An account with this email already exists. <Link replace={replace} to={{ pathname: '/sign-in', search }}>Sign in with it</Link></> }
     }
     if (answer.status === 400) return { message: 'Check the email address, and use a password of 8 to 72 characters.' }
     if (answer.status === 403) return { message: 'Creating accounts is turned off on this homeBuddy.' }
@@ -59,7 +60,7 @@ export function RegisterPage({ email, setEmail }: { email: string, setEmail: (em
       eyebrow="Get started"
       title="Create your account"
       description={<>One homeBuddy account for your family opens all homeBuddy products.{product && <> You continue to <strong>{product}</strong> afterwards.</>}</>}
-      footer={formNeeded && <>Already have an account? <Link to={{ pathname: '/sign-in', search }}>Sign in</Link></>}
+      footer={formNeeded && <>Already have an account? <Link replace={replace} to={{ pathname: '/sign-in', search }}>Sign in</Link></>}
     >
       {!formNeeded ? <p role="status">Checking your sign-in…</p> :
         <form className="form-stack" onSubmit={submit}>

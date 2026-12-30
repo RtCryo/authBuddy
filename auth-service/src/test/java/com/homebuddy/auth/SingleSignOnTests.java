@@ -17,7 +17,9 @@ import com.nimbusds.jwt.SignedJWT;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
@@ -43,8 +45,8 @@ import org.springframework.scheduling.config.ScheduledTaskHolder;
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
             "auth.rate-limit.max-attempts=100000",
-            // A longer configured lifetime must not reach the tokens of single sign-on.
-            "auth.token-expiration-ms=86400000"
+            // The former setting, as an old .env still has it, must not reach any token.
+            "JWT_EXPIRATION_MS=86400000"
         })
 @Import(TestClock.Configuration.class)
 class SingleSignOnTests extends IntegrationTest {
@@ -89,26 +91,47 @@ class SingleSignOnTests extends IntegrationTest {
     }
 
     @Test
-    void otherOriginsStillReceiveATokenAndNoSession() throws Exception {
+    void otherOriginsAreRefusedTheSameWayWhateverTheyKnow() throws Exception {
         String email = newEmail();
-        assertThat(client.register(email, null, null).json()).containsKeys("token", "email");
-        String existing = client.login(email, AUTH, null).cookie();
+        String existing = client.signIn(email);
+        String unknown = newEmail();
         int before = sessionsOf(email);
+        Set<String> answers = new HashSet<>();
 
         for (String origin :
-                new String[] {null, "null", CALENDAR, LOCAL_CALENDAR, "https://example.com"}) {
-            Reply reply = client.login(email, origin, SESSION + "=" + existing);
-            assertThat(reply.status()).isEqualTo(200);
-            assertThat(reply.json()).containsOnlyKeys("token", "email");
-            assertThat(reply.setCookie()).isNull();
-            JWTClaimsSet claims = claims(reply);
-            assertThat(lifetime(claims)).isEqualTo(Duration.ofHours(24));
-            assertThat(claims.getAudience())
-                    .containsExactly("finanzbuddy", "calendarbuddy", "voicebuddy");
+                new String[] {
+                    null,
+                    "null",
+                    "https://example.com",
+                    CALENDAR,
+                    FINANZ,
+                    LOCAL_CALENDAR,
+                    "https://voice." + SignOnClient.DOMAIN,
+                    "http://auth." + SignOnClient.DOMAIN,
+                    AUTH + ":443"
+                }) {
+            String cookie = SESSION + "=" + existing;
+            String wrong = HttpSupport.credentials(email, "wrong password");
+            for (Reply reply :
+                    List.of(
+                            client.login(email, origin, cookie),
+                            client.send("POST", "/auth/login", origin, cookie, wrong),
+                            client.login(unknown, origin, cookie),
+                            client.register(email, origin, cookie),
+                            client.register(unknown, origin, cookie))) {
+                assertThat(reply.status()).as(origin).isEqualTo(403);
+                assertThat(reply.setCookie()).isNull();
+                assertNoStoreAndNoCors(reply);
+                // Only the path differs between the two endpoints.
+                answers.add(reply.body().replaceAll("/auth/(login|register)", ""));
+            }
         }
 
+        assertThat(answers).singleElement().asString().doesNotContain("token", "@");
         assertThat(sessionsOf(email)).isEqualTo(before);
         assertThat(client.session(existing).status()).isEqualTo(200);
+        // None of the attempts created the unknown account.
+        assertThat(client.register(unknown, AUTH, null).status()).isEqualTo(201);
     }
 
     @Test

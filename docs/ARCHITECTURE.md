@@ -24,8 +24,8 @@ The root capabilities live under [`../../openspec/`](../../openspec/) (`openspec
 
 | Endpoint | Access | Behavior |
 |---|---|---|
-| `POST /auth/register` | public | Creates an account and returns `201`, with the [same two bodies](#sign-in-at-the-auth-host-or-from-a-product) as signing in; `409` for a duplicate email (any case, surrounding whitespace ignored), `400` for invalid input, `403` while `AUTH_REGISTRATION_ENABLED=false`, `429` when rate limited |
-| `POST /auth/login` | public | Returns `200`; `401` with the same response for a wrong password and an unknown email, `429` when rate limited |
+| `POST /auth/register` | origin of the auth host | Creates an account, [starts a session](#registering-and-signing-in), and returns `201 { email }`; `409` for a duplicate email (any case, surrounding whitespace ignored), `400` for invalid input, `403` for a missing or other `Origin` and while `AUTH_REGISTRATION_ENABLED=false`, `429` when rate limited |
+| `POST /auth/login` | origin of the auth host | Starts a session and returns `200 { email }`; `401` with the same response for a wrong password and an unknown email, `403` for a missing or other `Origin`, `429` when rate limited |
 | `GET /auth/authorize` | navigation at the auth host | `303` to the product's callback with code and `state` in the fragment, or to `/sign-in` with the same parameters when there is no session; `400` without a redirect for anything that is not valid |
 | `POST /auth/token` | origin of the client | Exchanges a code: `200 { token, email, accountId, expiresInSeconds }` and the renewal cookie; one and the same `400` for every refusal, which uses up the code |
 | `POST /auth/refresh` | origin of the client | `200` with the same fields; `401` when the cookie is missing or unknown or the session has ended |
@@ -34,7 +34,7 @@ The root capabilities live under [`../../openspec/`](../../openspec/) (`openspec
 | `GET /.well-known/jwks.json` | public | Public keys of the current signing key and every previous key, each with its `kid` |
 | `GET /actuator/health/**` | public | Health probes |
 
-Everything else is denied. Errors are RFC 9457 problem details that never echo submitted values. The three `POST` endpoints for products answer `403` for a missing or other `Origin`, change nothing then, and leave a code usable. Answers carry `Cache-Control: no-store`, and there are no CORS headers.
+Everything else is denied. Errors are RFC 9457 problem details that never echo submitted values. Every `POST` endpoint answers `403` for a missing or other `Origin` and changes nothing then; a code stays usable. Answers carry `Cache-Control: no-store`, and there are no CORS headers.
 
 ## Accounts
 
@@ -56,9 +56,9 @@ The code lives in the package `com.homebuddy.auth.session`. The flow and its rat
 
 Origins and callbacks are compared as whole strings. A new product is added here together with its audience. The two bases are separate groups: a session of `auth.localhost` authorizes only products under `localhost`.
 
-### Sign in at the auth host or from a product
+### Registering and signing in
 
-The `Origin` of `POST /auth/login` and `/auth/register` decides the answer. `https://auth.<base>` starts a session, sets its cookie, ends the session that the browser had before, and returns `{ email }`. Any other request returns `{ token, email }` as before, until all products have moved. Limits, metrics, and log lines are the same.
+`POST /auth/login` and `/auth/register` serve authBuddy's own pages only: with the `Origin` `https://auth.<base>` they start a session, set its cookie, end the session that the browser had before, and return `{ email }`. No request gets a token for a password. Every other request is refused with the same `403` before the attempt limit and the password check, so it cannot test a password, use up the attempts of an account, or learn whether an account exists, and no metric counts it. Input that is not valid gets `400` from any origin. A client outside a browser can forge the header; it then gets what the sign-in page gets, a session cookie and no token.
 
 ### Tables
 
@@ -85,7 +85,7 @@ An exchange claims its code with one conditional `UPDATE`, so of two parallel on
 
 `ui/` is a React application with three pages; its palette and patterns are in [`ui/DESIGN_SYSTEM.md`](../ui/DESIGN_SYSTEM.md).
 
-- `/sign-in` and `/register` keep the query of the authorization. A browser that is signed in already continues without a form. After success the page opens `/api/auth/authorize` with the same query, or `/` without one. The product's name comes from a fixed list; no text from the address is shown.
+- `/sign-in` and `/register` keep the query of the authorization. A browser that is signed in already continues without a form. After success the page opens `/api/auth/authorize` with the same query, or `/` without one. Within an authorization the links between the two forms replace the history entry, so that Back after registering does not reach the other form, which would send the browser to the callback a second time. The product's name comes from a fixed list; no text from the address is shown.
 - `/` shows the email, links to the products of the same group of hosts, and sign-out.
 - `/api/auth/authorize` shows the application when the authorization is refused (400) or gets no answer (500, 502, 503, 504); the status stays. The page asks `GET /api/auth/session` to tell the two apart: any answer, also 401, means that auth-service runs.
 
@@ -93,14 +93,15 @@ nginx forwards exactly `authorize`, `login`, `register`, `session`, and `logout`
 
 ## Tokens and keys
 
-- Tokens: RS256 JWT with a `kid` header and the claims defined by the root contract; lifetime 15 minutes for the exchange and renewals, and `JWT_EXPIRATION_MS` (default 24 h) for tokens returned directly for a password.
+- Tokens: RS256 JWT with a `kid` header and the claims defined by the root contract. They are issued only by the exchange of a code and by a renewal, and live for 15 minutes; no setting changes that.
 - Signing key: an RSA key of at least 2048 bits, PKCS#8 PEM, from `AUTH_SIGNING_KEY` (use `\n` for line breaks) or the file named by `AUTH_SIGNING_KEY_FILE`. The service refuses to start without a valid key.
 - `kid` is the RFC 7638 SHA-256 thumbprint, so it is stable across restarts.
-- Rotation runbook: (1) generate a new key; (2) set it as `AUTH_SIGNING_KEY` and put the old public key into `AUTH_PREVIOUS_PUBLIC_KEYS`; (3) restart; consumers pick up the new `kid` from the JWKS without a restart; (4) after at least one token lifetime, remove the old public key and restart.
+- Rotation runbook: (1) generate a new key; (2) set it as `AUTH_SIGNING_KEY` and put the old public key into `AUTH_PREVIOUS_PUBLIC_KEYS`; (3) restart; consumers pick up the new `kid` from the JWKS without a restart; (4) after at least one token lifetime, 15 minutes, remove the old public key and restart. Once, after [the update to 3.0.0](#upgrading-to-300-and-going-back), wait 24 hours from the update, because tokens issued before it for a password stay valid that long.
+- Ending all tokens at once, for example after a key has leaked: set a new `AUTH_SIGNING_KEY` (or replace `secrets/auth-signing-key.pem`), leave `AUTH_PREVIOUS_PUBLIC_KEYS` empty, and run `scripts/homebuddy.sh down` and `up` in the root workspace. The restart of the products matters, because they keep the keys they have read for a while. Sign-ins stay: open products renew with tokens of the new key. To end a sign-in too, sign out in that browser.
 
 ## Abuse protection
 
-Failed sign-ins and all registration attempts are limited by an in-memory sliding window, separately per client IP and per email (`AUTH_RATE_LIMIT_MAX_ATTEMPTS`, default 10 per minute), and answer `429` with `Retry-After`; a successful sign-in does not count. The client IP comes from `X-Forwarded-For` only when the request arrives from loopback or the Docker bridge range `172.16.0.0/12` (`server.tomcat.remoteip.internal-proxies`), never from home-LAN ranges such as `192.168.0.0/16` or `10.0.0.0/8`, so product UI proxies must forward the header (`proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for`). The limiter is per instance and resets on restart.
+Failed sign-ins and all registration attempts are limited by an in-memory sliding window, separately per client IP and per email (`AUTH_RATE_LIMIT_MAX_ATTEMPTS`, default 10 per minute), and answer `429` with `Retry-After`; a successful sign-in does not count, and neither does a request that is refused for its `Origin`. The client IP comes from `X-Forwarded-For` only when the request arrives from loopback or the Docker bridge range `172.16.0.0/12` (`server.tomcat.remoteip.internal-proxies`), never from home-LAN ranges such as `192.168.0.0/16` or `10.0.0.0/8`, so product UI proxies must forward the header (`proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for`). The limiter is per instance and resets on restart.
 
 ## Legacy import
 
@@ -123,9 +124,19 @@ Networks: `authbuddy-backend` (internal, PostgreSQL reachable as `postgres`); `f
 
 authBuddy follows the root capability `homebuddy-delivery`; its authBuddy instance is the [`delivery`](../openspec/specs/delivery/spec.md) capability: one `ci` check on pull requests to `main`, Conventional Commits pull-request titles, and release-please releases. Merging the release pull request tags `vX.Y.Z` and publishes `ghcr.io/rtcryo/authbuddy-auth-service` and `ghcr.io/rtcryo/authbuddy-ui` with the tags `X.Y.Z` and `X.Y`, provenance attestations, and the digests in the release notes. To deploy, set `AUTHBUDDY_VERSION` in `.env`, run `docker compose -f docker-compose.yml pull` and `up -d`. To roll back, set the previous version and run the same commands; if the newer release changed an existing table with a Liquibase changeset, roll that changeset back first, because an older image does not know the newer schema. Changesets that only add tables can stay: Liquibase ignores what it does not know, and Hibernate validates only the tables it maps. `002-sign-in-sessions` is one of these. The first release with `authbuddy-ui` is a border: older versions have no such image, so going back below it also needs the previous commit of `docker-compose.yml`, and the file must not be deployed before that release is published and named in `.env`. Release pull requests are created with the repository secret `RELEASE_PLEASE_TOKEN`, a fine-grained personal access token limited to this repository (Contents and Pull requests: read and write), because pull requests created with the default `GITHUB_TOKEN` do not trigger CI. The token expires one year after its creation on 2026-11-08, so replace it before 2027-11-08; once it expires, `release.yml` fails at the release-please step and no release pull request appears.
 
+### Upgrading to 3.0.0 and going back
+
+3.0.0 removes the direct sign-in. Before the update, every product in the installation must sign in through the auth host (`adopt-single-sign-on`): finanzBuddy 3.0.0 or later, calendarBuddy 3.0.0 or later, and voiceBuddy 3.0.0 or later. An older version's own form fails on every attempt, and so does a form that was open before its product moved until the page is reloaded. Then set `AUTHBUDDY_VERSION` and run `scripts/homebuddy.sh up`.
+
+- `JWT_EXPIRATION_MS` is gone. A line in an existing `.env` has no effect and does not stop the start; delete it.
+- Tokens issued before the update stay valid for up to 24 hours. [Changing the signing key](#tokens-and-keys) ends them at once.
+- Anything else that called `POST /auth/login` or `/auth/register` for a token, such as a script, gets `403`.
+
+Going back: 3.0.0 changes no table, so set `AUTHBUDDY_VERSION=2.2.0` and run `up`; accounts and sign-ins stay. 2.2.0 returns 24-hour tokens for passwords again. The current `docker-compose.yml` no longer passes `JWT_EXPIRATION_MS` to it, so for a lifetime other than 24 hours use the earlier commit of the file as well. A product version with its own form works again only after authBuddy is back at 2.2.0, so go back with authBuddy first and then with the product.
+
 ## Status
 
-Implemented: scaffold, `accounts` migration, register and login, RS256 issuance, the JWKS, the legacy import, the migration runbook, the Docker stack, and the CI workflow (change `add-identity-service`, archived); sessions, codes, renewal, and the sign-in pages (change `add-sign-in-service`).
+Implemented: scaffold, `accounts` migration, register and login, RS256 issuance, the JWKS, the legacy import, the migration runbook, the Docker stack, and the CI workflow (change `add-identity-service`, archived); sessions, codes, renewal, and the sign-in pages (change `add-sign-in-service`); no token for a password any more (change `remove-direct-sign-in`).
 
 ## Metrics
 

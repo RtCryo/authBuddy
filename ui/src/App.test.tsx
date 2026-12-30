@@ -128,6 +128,38 @@ describe('signing in', () => {
     expect(left).toHaveBeenCalledExactlyOnceWith(`/api/auth/authorize${authorization}`)
   })
 
+  // Back after registering would otherwise open the other form, which continues to a second callback.
+  it('keeps one history entry for both forms within an authorization', async () => {
+    window.history.replaceState(null, '', `/sign-in${authorization}`)
+    render(<BrowserRouter><App /></BrowserRouter>)
+    const entries = window.history.length
+    await userEvent.click(await screen.findByRole('link', { name: 'Create an account' }))
+    expect(window.location.pathname + window.location.search).toBe(`/register${authorization}`)
+    await userEvent.click(await screen.findByRole('link', { name: 'Sign in' }))
+    expect(window.location.pathname + window.location.search).toBe(`/sign-in${authorization}`)
+    expect(window.history.length).toBe(entries)
+  })
+
+  it('keeps one history entry when an existing account leads to signing in', async () => {
+    answers('register', { status: 409 })
+    window.history.replaceState(null, '', `/register${authorization}`)
+    render(<BrowserRouter><App /></BrowserRouter>)
+    const entries = window.history.length
+    await createAccount()
+    await userEvent.click(await screen.findByRole('link', { name: 'Sign in with it' }))
+    expect(window.location.pathname).toBe('/sign-in')
+    expect(window.history.length).toBe(entries)
+  })
+
+  it('returns with Back from creating an account when the auth host was opened directly', async () => {
+    window.history.replaceState(null, '', '/sign-in')
+    render(<BrowserRouter><App /></BrowserRouter>)
+    await userEvent.click(await screen.findByRole('link', { name: 'Create an account' }))
+    expect(screen.getByRole('heading', { name: 'Create your account' })).toBeInTheDocument()
+    await act(async () => window.history.back())
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+  })
+
   it('has labelled fields that password managers know', async () => {
     open('/sign-in')
     expect(await screen.findByLabelText('Email address')).toHaveAttribute('autocomplete', 'username')
@@ -329,7 +361,6 @@ describe('the overview', () => {
     answers('session', signedIn, { status: 401 })
     answers('logout', { status: 204 })
     open('/')
-    expect(await screen.findByText(/still shows its own sign-in form is signed out separately/)).toBeInTheDocument()
     await userEvent.click(await screen.findByRole('button', { name: 'Sign out of all products' }))
     expect(await screen.findByText(/You are signed out/)).toHaveAttribute('role', 'status')
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument()

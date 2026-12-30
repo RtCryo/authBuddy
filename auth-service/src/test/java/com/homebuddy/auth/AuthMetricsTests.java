@@ -1,19 +1,22 @@
 package com.homebuddy.auth;
 
 import static com.homebuddy.auth.HttpSupport.credentials;
-import static com.homebuddy.auth.HttpSupport.post;
+import static com.homebuddy.auth.HttpSupport.postAtAuthHost;
 import static com.homebuddy.auth.SignOnClient.AUTH;
 import static com.homebuddy.auth.SignOnClient.CALENDAR;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.homebuddy.auth.SignOnClient.Flow;
+import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.Meter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -62,10 +65,12 @@ class AuthMetricsTests extends IntegrationTest {
         double invalid = count("authbuddy.signin.attempts", "invalid_credentials");
         double tokens = count("authbuddy.tokens.issued", null);
 
-        assertThat(post(port, "/auth/register", body).status()).isEqualTo(201);
-        assertThat(post(port, "/auth/register", body).status()).isEqualTo(409);
-        assertThat(post(port, "/auth/login", body).status()).isEqualTo(200);
-        assertThat(post(port, "/auth/login", credentials(email, "wrong password")).status())
+        assertThat(postAtAuthHost(port, "/auth/register", body).status()).isEqualTo(201);
+        assertThat(postAtAuthHost(port, "/auth/register", body).status()).isEqualTo(409);
+        assertThat(postAtAuthHost(port, "/auth/login", body).status()).isEqualTo(200);
+        assertThat(
+                        postAtAuthHost(port, "/auth/login", credentials(email, "wrong password"))
+                                .status())
                 .isEqualTo(401);
 
         assertThat(count("authbuddy.registrations", "success")).isEqualTo(registered + 1);
@@ -73,8 +78,31 @@ class AuthMetricsTests extends IntegrationTest {
         assertThat(count("authbuddy.signin.attempts", "success")).isEqualTo(ok + 1);
         assertThat(count("authbuddy.signin.attempts", "invalid_credentials"))
                 .isEqualTo(invalid + 1);
-        // One token for the registration and one for the sign-in.
-        assertThat(count("authbuddy.tokens.issued", null)).isEqualTo(tokens + 2);
+        // Neither registering nor signing in issues a token.
+        assertThat(count("authbuddy.tokens.issued", null)).isEqualTo(tokens);
+    }
+
+    @Test
+    void aRefusedOriginIsNotCounted() throws Exception {
+        SignOnClient client = new SignOnClient(port);
+        String email = SignOnClient.newEmail();
+        client.signIn(email);
+        Map<Meter.Id, Double> before = businessCounts();
+
+        for (String origin : new String[] {null, "https://example.com", CALENDAR}) {
+            assertThat(client.login(email, origin, null).status()).isEqualTo(403);
+            assertThat(client.register(email, origin, null).status()).isEqualTo(403);
+            assertThat(client.register(SignOnClient.newEmail(), origin, null).status())
+                    .isEqualTo(403);
+        }
+
+        assertThat(businessCounts()).isEqualTo(before);
+    }
+
+    private Map<Meter.Id, Double> businessCounts() {
+        return registry.getMeters().stream()
+                .filter(meter -> meter.getId().getName().startsWith("authbuddy."))
+                .collect(Collectors.toMap(Meter::getId, meter -> ((Counter) meter).count()));
     }
 
     @Test
@@ -149,8 +177,8 @@ class AuthMetricsTests extends IntegrationTest {
     @Test
     void businessMetricsCarryOnlyLabelsWithFixedValues() throws Exception {
         String email = "labels-" + UUID.randomUUID() + "@example.com";
-        post(port, "/auth/register", credentials(email, "correct horse"));
-        post(port, "/auth/login", credentials(email, "wrong password"));
+        postAtAuthHost(port, "/auth/register", credentials(email, "correct horse"));
+        postAtAuthHost(port, "/auth/login", credentials(email, "wrong password"));
 
         for (Meter meter : registry.getMeters()) {
             if (meter.getId().getName().startsWith("authbuddy.")) {
@@ -167,7 +195,7 @@ class AuthMetricsTests extends IntegrationTest {
     @Test
     void prometheusEndpointIsPublicAndOtherActuatorPathsStayDenied() throws Exception {
         String email = "scrape-" + UUID.randomUUID() + "@example.com";
-        post(port, "/auth/login", credentials(email, "wrong password"));
+        postAtAuthHost(port, "/auth/login", credentials(email, "wrong password"));
 
         var scrape = get("/actuator/prometheus");
 

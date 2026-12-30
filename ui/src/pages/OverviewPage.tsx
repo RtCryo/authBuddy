@@ -65,7 +65,7 @@ export function OverviewPage({ forgetEmail }: { forgetEmail: () => void }) {
         <button className="button button-secondary auth-submit" type="button" disabled={pending} aria-describedby="sign-out-hint" onClick={leave}>
           {pending ? 'Signing out…' : 'Sign out of all products'}
         </button>
-        <p id="sign-out-hint">This applies to this browser. Products that are already open follow within 15 minutes. Other devices stay signed in. A product that still shows its own sign-in form is signed out separately.</p>
+        <p id="sign-out-hint">This applies to this browser. Products that are already open follow within 15 minutes. Other devices stay signed in.</p>
       </div>
     </AuthLayout>
   )

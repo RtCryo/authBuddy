@@ -240,6 +240,9 @@ class TracingTests extends IntegrationTest {
     private int send(String method, String path, String json, boolean withParent) throws Exception {
         HttpRequest.Builder request =
                 HttpRequest.newBuilder(URI.create("http://localhost:" + port + path));
+        if (method.equals("POST")) {
+            request.header("Origin", SignOnClient.AUTH);
+        }
         if (withParent) {
             request.header("traceparent", "00-" + TRACE_ID + "-" + PARENT_ID + "-01");
         }
