@@ -71,7 +71,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        component: [auth-service]
+        component: [auth-service, ui]
     env:
       IMAGE: ghcr.io/rtcryo/authbuddy-${{ matrix.component }}
       VERSION: ${{ needs.target.outputs.version }}

@@ -7,9 +7,10 @@ authBuddy is the homeBuddy identity service. System-wide ownership, and contract
 | Component | Technology | Responsibility |
 |---|---|---|
 | `auth-service` | Spring Boot 4.2, Java 25, Spring Security, JPA, Liquibase | Accounts, sessions, single sign-on, token issuance, JWKS, legacy import |
+| `ui` | React 19, Vite, unprivileged nginx | Pages for signing in, creating an account, and signing out |
 | PostgreSQL | database `authbuddy` | Accounts, sessions, authorization codes, renewals |
 
-There is no UI. Product UIs reach `auth-service` through their `/api/auth/` proxies over the external `homebuddy` Docker network, where it is reachable as `auth`.
+`authbuddy-ui` serves the pages at `auth.<HOMEBUDDY_DOMAIN>` and `auth.localhost`. It and the product UIs reach `auth-service` through their `/api/auth/` proxies, each over its own identity network, where `auth-service` is reachable as `auth`.
 
 ## Contracts
 
@@ -80,6 +81,16 @@ Values are 32 random bytes in Base64url and are stored only as SHA-256 hashes. C
 
 An exchange claims its code with one conditional `UPDATE`, so of two parallel ones at most one succeeds. Transactions lock the session before its codes and renewals, so signing out and a renewal cannot cross. `SessionCleanup` deletes expired sessions and old codes every hour, in server mode only; whether a credential is valid never depends on it. A refused renewal leaves the cookie alone, because another tab may just have received a new one. When a request carries two renewal cookies, neither renews, because a sibling host could have set one of them for the parent domain; signing out ends both.
 
+## Sign-in pages
+
+`ui/` is a React application with three pages; its palette and patterns are in [`ui/DESIGN_SYSTEM.md`](../ui/DESIGN_SYSTEM.md).
+
+- `/sign-in` and `/register` keep the query of the authorization. A browser that is signed in already continues without a form. After success the page opens `/api/auth/authorize` with the same query, or `/` without one. The product's name comes from a fixed list; no text from the address is shown.
+- `/` shows the email, links to the products of the same group of hosts, and sign-out.
+- `/api/auth/authorize` shows the application when the authorization is refused (400) or gets no answer (500, 502, 503, 504); the status stays. The page asks `GET /api/auth/session` to tell the two apart: any answer, also 401, means that auth-service runs.
+
+nginx forwards exactly `authorize`, `login`, `register`, `session`, and `logout` under `/api/auth/`; every other path below `/api` gets 404, because exchange and renewal belong to the products' hosts. It passes on cookies and `Origin`, takes the client address from the edge, and looks up `auth` for each request, so the pages load while auth-service is down.
+
 ## Tokens and keys
 
 - Tokens: RS256 JWT with a `kid` header and the claims defined by the root contract; lifetime 15 minutes for the exchange and renewals, and `JWT_EXPIRATION_MS` (default 24 h) for tokens returned directly for a password.
@@ -97,23 +108,24 @@ Failed sign-ins and all registration attempts are limited by an in-memory slidin
 
 ## Deployment
 
-`docker-compose.yml` is a service file of the central homeBuddy project `homebuddy` (root `docker-compose.yml`). It defines PostgreSQL 18 (`authbuddy-postgres`, volume `authbuddy-postgres-data`) and `auth-service` (`authbuddy-auth-service`), both with health checks and the hardening baseline of the root capability `homebuddy-container-hardening`: no added capabilities, `no-new-privileges`, read-only root file systems, PostgreSQL as `70:70`, and `auth-service` as the non-root user `app`.
+`docker-compose.yml` is a service file of the central homeBuddy project `homebuddy` (root `docker-compose.yml`). It defines PostgreSQL (`authbuddy-postgres`, volume `authbuddy-postgres-data`), `auth-service` (`authbuddy-auth-service`), and `authbuddy-ui`, all with health checks and the hardening baseline of the root capability `homebuddy-container-hardening`: no added capabilities, `no-new-privileges`, read-only root file systems, PostgreSQL as `70:70`, `auth-service` as the non-root user `app`, and the UI as `101`.
 
-Networks: `authbuddy-backend` (internal, PostgreSQL reachable as `postgres`); `finanzbuddy-identity`, `calendarbuddy-identity`, and `voicebuddy-identity` (auth-service reachable as `auth`, one per consuming service so that each fetches the JWKS without sharing a network with another); `authbuddy-metrics` (scraped by the central Prometheus). The root bootstrap creates the external networks. No container publishes a host port.
+Networks: `authbuddy-backend` (internal, PostgreSQL reachable as `postgres`); `finanzbuddy-identity`, `calendarbuddy-identity`, `voicebuddy-identity`, and `authbuddy-identity` (auth-service reachable as `auth`, one per consumer so that none shares a network with another; the last one is for authBuddy's own UI); `homebuddy-edge` (only `authbuddy-ui`, which Traefik reaches there); `authbuddy-metrics` (scraped by the central Prometheus). The root bootstrap creates the external networks. No container publishes a host port.
 
 - Setup: copy `.env.example` to `.env`; the bootstrap generates `POSTGRES_PASSWORD` and creates `secrets/auth-signing-key.pem` when it is missing. Then run `scripts/homebuddy.sh up` in the root workspace.
+- Domain: `HOMEBUDDY_DOMAIN` comes from the root `.env` through Compose and is not repeated in this repository's `.env`.
 - Release: set `AUTHBUDDY_VERSION` in `.env` and run `scripts/homebuddy.sh up`. The file does not build, and it fails naming the variable when the variable is missing.
-- Local development: `scripts/homebuddy.sh up --build` builds `auth-service` from the working tree (tagged `authbuddy-auth-service:dev`). No host port is published; the database is reached with `docker exec`.
+- Local development: `scripts/homebuddy.sh up --build` builds both components from the working tree (tagged `authbuddy-<component>:dev`). No host port is published; the database is reached with `docker exec`.
 - Secrets: the signing key is mounted as the Docker secret `auth_signing_key` and read through `AUTH_SIGNING_KEY_FILE`, so it never appears in the container environment or an image layer. `.env` and `secrets/` are ignored by Git. The mounted file must be readable by the container user; on a Linux host use `chmod 0644` on the file inside a `0700` directory, or inject the key through `AUTH_SIGNING_KEY` instead.
-- Image: multi-stage build (Maven, then a JRE-only Alpine image running as a non-root user).
+- Images: multi-stage builds (Maven, then a JRE-only Alpine image running as a non-root user; Node.js, then unprivileged nginx).
 
 ## Delivery and releases
 
-authBuddy follows the root capability `homebuddy-delivery`; its authBuddy instance is the [`delivery`](../openspec/specs/delivery/spec.md) capability: one `ci` check on pull requests to `main`, Conventional Commits pull-request titles, and release-please releases. Merging the release pull request tags `vX.Y.Z` and publishes `ghcr.io/rtcryo/authbuddy-auth-service` with the tags `X.Y.Z` and `X.Y`, a provenance attestation, and the digest in the release notes. To deploy, set `AUTHBUDDY_VERSION` in `.env`, run `docker compose -f docker-compose.yml pull` and `up -d`. To roll back, set the previous version and run the same commands; if the newer release changed an existing table with a Liquibase changeset, roll that changeset back first, because an older image does not know the newer schema. Changesets that only add tables can stay: Liquibase ignores what it does not know, and Hibernate validates only the tables it maps. `002-sign-in-sessions` is one of these. Release pull requests are created with the repository secret `RELEASE_PLEASE_TOKEN`, a fine-grained personal access token limited to this repository (Contents and Pull requests: read and write), because pull requests created with the default `GITHUB_TOKEN` do not trigger CI. The token expires one year after its creation on 2026-11-08, so replace it before 2027-11-08; once it expires, `release.yml` fails at the release-please step and no release pull request appears.
+authBuddy follows the root capability `homebuddy-delivery`; its authBuddy instance is the [`delivery`](../openspec/specs/delivery/spec.md) capability: one `ci` check on pull requests to `main`, Conventional Commits pull-request titles, and release-please releases. Merging the release pull request tags `vX.Y.Z` and publishes `ghcr.io/rtcryo/authbuddy-auth-service` and `ghcr.io/rtcryo/authbuddy-ui` with the tags `X.Y.Z` and `X.Y`, provenance attestations, and the digests in the release notes. To deploy, set `AUTHBUDDY_VERSION` in `.env`, run `docker compose -f docker-compose.yml pull` and `up -d`. To roll back, set the previous version and run the same commands; if the newer release changed an existing table with a Liquibase changeset, roll that changeset back first, because an older image does not know the newer schema. Changesets that only add tables can stay: Liquibase ignores what it does not know, and Hibernate validates only the tables it maps. `002-sign-in-sessions` is one of these. Release pull requests are created with the repository secret `RELEASE_PLEASE_TOKEN`, a fine-grained personal access token limited to this repository (Contents and Pull requests: read and write), because pull requests created with the default `GITHUB_TOKEN` do not trigger CI. The token expires one year after its creation on 2026-11-08, so replace it before 2027-11-08; once it expires, `release.yml` fails at the release-please step and no release pull request appears.
 
 ## Status
 
-Implemented: scaffold, `accounts` migration, register and login, RS256 issuance, the JWKS, the legacy import, the migration runbook, the Docker stack, and the CI workflow (change `add-identity-service`, archived).
+Implemented: scaffold, `accounts` migration, register and login, RS256 issuance, the JWKS, the legacy import, the migration runbook, the Docker stack, and the CI workflow (change `add-identity-service`, archived); sessions, codes, renewal, and the sign-in pages (change `add-sign-in-service`).
 
 ## Metrics
 

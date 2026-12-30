@@ -8,7 +8,7 @@ All commit messages, pull request texts, code comments, specifications, and docu
 
 ## Scope
 
-authBuddy is the homeBuddy identity service. It owns family accounts, issues RS256 JWTs, and publishes a JWKS. It has no UI. Token format and network conventions are defined by the root capabilities `homebuddy-identity-contract` and `homebuddy-deployment`; do not restate them here, reference them.
+authBuddy is the homeBuddy identity service. It owns family accounts, issues RS256 JWTs, publishes a JWKS, and serves the only pages where a user signs in to homeBuddy (`ui/`, see its [`AGENTS.md`](ui/AGENTS.md)). Token format, single sign-on, and network conventions are defined by the root capabilities `homebuddy-identity-contract`, `homebuddy-single-sign-on`, and `homebuddy-deployment`; do not restate them here, reference them.
 
 ## Specifications
 
@@ -29,9 +29,18 @@ Run from `auth-service/`:
 ./mvnw spotless:apply  # format with google-java-format (AOSP)
 ```
 
+Run from `ui/`:
+
+```bash
+npm ci
+npm run lint
+npm test
+npm run build
+```
+
 ## Rules
 
 - Never commit secrets, private keys, `.env`, password hashes, or real email addresses; tests use generated keys and fake data.
-- Never log passwords, hashes, tokens, or email addresses.
+- Never log passwords, hashes, tokens, session or renewal cookies, codes, PKCE verifiers, or email addresses.
 - Database changes go through Liquibase changesets with a rollback; Hibernate runs with `ddl-auto: validate`.
 - Keep `docs/ARCHITECTURE.md` aligned with the code when ownership, endpoints, or configuration change.
