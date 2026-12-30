@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.2.0](https://github.com/RtCryo/authBuddy/compare/v2.1.0...v2.2.0) (2026-12-30)
+
+
+### Features
+
+* add single sign-on and the homeBuddy sign-in pages ([#27](https://github.com/RtCryo/authBuddy/issues/27)) ([72914df](https://github.com/RtCryo/authBuddy/commit/72914df38f6ad27eea3f63b4b2916de205729b46))
+
 ## [2.1.0](https://github.com/RtCryo/authBuddy/compare/v2.0.0...v2.1.0) (2026-12-28)
 
 
