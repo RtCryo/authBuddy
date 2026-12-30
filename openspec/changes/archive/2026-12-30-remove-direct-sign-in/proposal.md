@@ -2,7 +2,7 @@
 
 ## Why
 
-While the products move to single sign-on, `POST /auth/login` and `POST /auth/register` still return a 24-hour token for a password. Once every product uses the new flow, this path has no user left and undermines two rules of the root change [`add-single-sign-on`](../../../../openspec/changes/add-single-sign-on/proposal.md): tokens live for at most 15 minutes, and signing out ends them everywhere.
+While the products move to single sign-on, `POST /auth/login` and `POST /auth/register` still return a 24-hour token for a password. Once every product uses the new flow, this path has no user left and undermines two rules of the root change [`add-single-sign-on`](../../../../../openspec/changes/add-single-sign-on/proposal.md): tokens live for at most 15 minutes, and signing out ends them everywhere.
 
 ## What Changes
 

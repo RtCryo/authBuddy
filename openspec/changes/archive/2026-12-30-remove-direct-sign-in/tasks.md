@@ -2,7 +2,8 @@
 
 ## 1. Prerequisites
 
-- [ ] 1.1 Confirm that `adopt-single-sign-on` of all three products is archived, released, and set in the installation, then create the branch `remove-direct-sign-in` from the updated `main`. Verify with a request to `/api/auth/login` on each product's host that it answers 404, and that the requirements modified here match `openspec/specs/` apart from this change's edits.
+- [x] 1.1 Confirm that `adopt-single-sign-on` of all three products is archived, released, and set in the installation, then create the branch `remove-direct-sign-in` from the updated `main`. Verify with a request to `/api/auth/login` on each product's host that it answers 404, and that the requirements modified here match `openspec/specs/` apart from this change's edits.
+  The orchestrator confirmed the installation: the three products run 3.0.0 with one sign-in, and `login` and `register` answer 404 on each product host.
 
 ## 2. auth-service
 
@@ -21,4 +22,5 @@
 
 - [x] 4.1 Run `./mvnw verify` in `auth-service/` (needs Docker; ask first) and `openspec validate remove-direct-sign-in --strict`. Verify that both pass.
 - [ ] 4.2 With the owner's consent, run the version in the local stack. Verify that no endpoint on any host returns a token for a password and that all three products sign in, renew, and sign out.
+  Open on purpose: the orchestrator checks this in the installation after the release.
 - [ ] 4.3 Archive the change, then open the pull request with a title that marks the breaking change (`feat!:`).

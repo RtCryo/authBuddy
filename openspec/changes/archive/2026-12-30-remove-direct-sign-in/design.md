@@ -2,7 +2,7 @@
 
 ## Context
 
-[`add-sign-in-service`](../archive/2026-12-30-add-sign-in-service/design.md) lets the `Origin` header decide whether `login` and `register` start a session or return a token (its decision 4). Moved products no longer forward these paths.
+[`add-sign-in-service`](../2026-12-30-add-sign-in-service/design.md) lets the `Origin` header decide whether `login` and `register` start a session or return a token (its decision 4). Moved products no longer forward these paths.
 
 ## Goals / Non-Goals
 
