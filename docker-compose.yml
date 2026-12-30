@@ -84,6 +84,8 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
       AUTH_SIGNING_KEY_FILE: /run/secrets/auth_signing_key
       AUTH_PREVIOUS_PUBLIC_KEYS: ${AUTH_PREVIOUS_PUBLIC_KEYS:-}
+      # From the root .env, which the root docker-compose.yml passes on; not in this repository's .env.
+      HOMEBUDDY_DOMAIN: ${HOMEBUDDY_DOMAIN:-homebuddy.home.arpa}
       JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-86400000}
       AUTH_REGISTRATION_ENABLED: ${AUTH_REGISTRATION_ENABLED:-true}
       AUTH_RATE_LIMIT_MAX_ATTEMPTS: ${AUTH_RATE_LIMIT_MAX_ATTEMPTS:-10}

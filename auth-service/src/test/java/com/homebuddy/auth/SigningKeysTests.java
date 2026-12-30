@@ -78,6 +78,7 @@ class SigningKeysTests {
                                 java.util.List.of("finanzbuddy"),
                                 1000,
                                 true,
+                                "homebuddy.home.arpa",
                                 new AuthProperties.RateLimit(10, java.time.Duration.ofMinutes(1))));
         SigningKeys inline =
                 SigningKeys.from(TestKeys.properties(key.privateKey().replace("\n", "\\n")));

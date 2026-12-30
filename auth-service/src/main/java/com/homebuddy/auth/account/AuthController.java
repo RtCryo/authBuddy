@@ -3,10 +3,14 @@ package com.homebuddy.auth.account;
 import com.homebuddy.auth.AuthMetrics;
 import com.homebuddy.auth.ServerMode;
 import com.homebuddy.auth.TokenService;
+import com.homebuddy.auth.session.Hosts;
+import com.homebuddy.auth.session.SessionCookies;
+import com.homebuddy.auth.session.SignInSessions;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -15,7 +19,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
-/** Registration and sign-in with the contract finanzBuddy used, plus the account email. */
+/**
+ * Registration and sign-in. The origin decides about the answer: authBuddy's own pages get a
+ * session cookie, and everybody else a token, until all products use single sign-on.
+ */
 @RestController
 @RequestMapping("/auth")
 @ServerMode
@@ -29,16 +36,22 @@ class AuthController {
     private final TokenService tokens;
     private final AttemptLimiter limiter;
     private final AuthMetrics metrics;
+    private final Hosts hosts;
+    private final SignInSessions sessions;
 
     AuthController(
             AccountService accounts,
             TokenService tokens,
             AttemptLimiter limiter,
-            AuthMetrics metrics) {
+            AuthMetrics metrics,
+            Hosts hosts,
+            SignInSessions sessions) {
         this.accounts = accounts;
         this.tokens = tokens;
         this.limiter = limiter;
         this.metrics = metrics;
+        this.hosts = hosts;
+        this.sessions = sessions;
     }
 
     @PostMapping("/register")
@@ -57,7 +70,7 @@ class AuthController {
             throw e;
         }
         metrics.registration(AuthMetrics.Registration.SUCCESS);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response(account));
+        return respond(HttpStatus.CREATED, account, http);
     }
 
     @PostMapping("/login")
@@ -84,7 +97,7 @@ class AuthController {
         limiter.release(attempt);
         metrics.signIn(AuthMetrics.SignIn.SUCCESS);
         log.info("Sign-in succeeded");
-        return ResponseEntity.ok(response(account));
+        return respond(HttpStatus.OK, account, http);
     }
 
     private AttemptLimiter.Attempt limit(String scope, HttpServletRequest http, String email) {
@@ -96,8 +109,16 @@ class AuthController {
         return attempt;
     }
 
-    private AuthResponse response(Account account) {
-        return new AuthResponse(
-                tokens.issue(account.getId(), account.getEmail()), account.getEmail());
+    private ResponseEntity<AuthResponse> respond(
+            HttpStatus status, Account account, HttpServletRequest http) {
+        String authBase = hosts.authBase(http).orElse(null);
+        if (authBase == null) {
+            String token = tokens.issue(account.getId(), account.getEmail());
+            return ResponseEntity.status(status).body(new AuthResponse(token, account.getEmail()));
+        }
+        var cookie = sessions.start(account.getId(), authBase, SessionCookies.session(http));
+        return ResponseEntity.status(status)
+                .header(HttpHeaders.SET_COOKIE, SessionCookies.startSession(cookie))
+                .body(new AuthResponse(null, account.getEmail()));
     }
 }

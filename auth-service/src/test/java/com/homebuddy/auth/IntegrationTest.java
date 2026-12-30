@@ -20,6 +20,8 @@ abstract class IntegrationTest {
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
+        // The contexts of all tests share one database, and some of them have a simulated clock.
+        registry.add("auth.session-cleanup.initial-delay", () -> "PT24H");
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);

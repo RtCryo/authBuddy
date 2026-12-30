@@ -18,6 +18,7 @@ auth:
   previous-public-keys: ${AUTH_PREVIOUS_PUBLIC_KEYS:}
   token-expiration-ms: ${JWT_EXPIRATION_MS:86400000}
   registration-enabled: ${AUTH_REGISTRATION_ENABLED:true}
+  homebuddy-domain: ${HOMEBUDDY_DOMAIN:homebuddy.home.arpa}
   rate-limit:
     max-attempts: ${AUTH_RATE_LIMIT_MAX_ATTEMPTS:10}
     window: 1m
