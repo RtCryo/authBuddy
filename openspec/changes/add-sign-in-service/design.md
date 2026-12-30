@@ -96,6 +96,7 @@ Slate is close to the muted text color `#59677A`. Links are therefore underlined
 - [`authbuddy_tokens_issued_total` rises with every renewal, so its panel looks different] → The root change adapts the dashboard; signing in has its own metric.
 - [An address passed on by a proxy is wrong and all clients share one limit] → As today; the new container joins an identity network inside the trusted range.
 - [A lost database signs everybody out] → Acceptable; they enter the password again.
+- [Another host under the same domain can plant a renewal cookie in a browser that has none] → Accepted by the owner on 2026-12-30, with the reasons in the risks of the root change `add-single-sign-on`. The cookie keeps its name and the path `/api/auth/`.
 
 ## Migration Plan
 
