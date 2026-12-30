@@ -32,6 +32,6 @@ authBuddy checks a password and returns a token, but does not remember that some
 - **auth-service:** new package for sign-in sessions, a Liquibase changeset, `SecurityConfig`, `AuthProperties`, `AuthController`, `TokenService`, `AuthMetrics`.
 - **New folder `ui/`:** React application, `nginx.conf`, `Dockerfile`, `DESIGN_SYSTEM.md`.
 - **Repository:** `docker-compose.yml`, CI and release workflows, `AGENTS.md` and `openspec/config.yaml`, which say today that there is no UI, and `docs/`.
-- **Order:** released together with the root part, which creates the network, the `auth.` routes, and the rate limits. The design follows calendarBuddy's reference from [`publish-shared-ui-reference`](../../../../calendarBuddy/openspec/changes/publish-shared-ui-reference/proposal.md), which should be merged before the pages are built; the server part does not wait for it.
+- **Order:** released together with the root part, which creates the network, the `auth.` routes, and the rate limits. The design follows calendarBuddy's reference from [`publish-shared-ui-reference`](../../../../calendarBuddy/openspec/changes/archive/2026-12-30-publish-shared-ui-reference/proposal.md), which should be merged before the pages are built; the server part does not wait for it.
 - **Followed by:** `adopt-single-sign-on` in the products, then [`remove-direct-sign-in`](../remove-direct-sign-in/proposal.md).
 - **Products:** nothing changes for them until they move.

@@ -25,16 +25,16 @@ Sections 2 and 3 can run before calendarBuddy's reference is merged; section 4 n
 
 ## 4. Pages
 
-- [ ] 4.1 Create `ui/` with the tools and versions of calendarBuddy's UI, the slate palette, and `DESIGN_SYSTEM.md`. Verify that lint, tests, and build pass and that the contrasts of design decision 7 are confirmed by calculation.
-- [ ] 4.2 Build signing in and creating an account. Verify with tests every scenario of the first two requirements of `sign-in-ui`, including passwords of 7 and 73 bytes and 429 with and without `Retry-After`.
-- [ ] 4.3 Build the overview and the page for an authorization that is not valid or gets no answer. Verify with tests: both bases, signing out, a failed sign-out, no session, and that trying again keeps the authorization.
-- [ ] 4.4 Write `nginx.conf` and `Dockerfile`. Verify with a running container that only the five paths are forwarded, that `Origin`, cookies, and the client address arrive, that a refused authorization shows the page with status 400, and that without auth-service the pages load and an authorization shows the page instead of nginx's own error.
+- [x] 4.1 Create `ui/` with the tools and versions of calendarBuddy's UI, the slate palette, and `DESIGN_SYSTEM.md`. Verify that lint, tests, and build pass and that the contrasts of design decision 7 are confirmed by calculation.
+- [x] 4.2 Build signing in and creating an account. Verify with tests every scenario of the first two requirements of `sign-in-ui`, including passwords of 7 and 73 bytes and 429 with and without `Retry-After`.
+- [x] 4.3 Build the overview and the page for an authorization that is not valid or gets no answer. Verify with tests: both bases, signing out, a failed sign-out, no session, and that trying again keeps the authorization.
+- [x] 4.4 Write `nginx.conf` and `Dockerfile`. Verify with a running container that only the five paths are forwarded, that `Origin`, cookies, and the client address arrive, that a refused authorization shows the page with status 400, and that without auth-service the pages load and an authorization shows the page instead of nginx's own error.
 
 ## 5. Deployment and delivery
 
-- [ ] 5.1 Add `authbuddy-ui`, the network `authbuddy-identity`, and `HOMEBUDDY_DOMAIN` to `docker-compose.yml`. Verify with `docker compose config` and the root hardening check.
-- [ ] 5.2 Add `ui` to the CI and release workflows, and to the filters. Verify that `ci` runs the new job for a change in `ui/` and skips it for one in `docs/`, and that the release matrix names both images.
-- [ ] 5.3 Update `AGENTS.md`, `openspec/config.yaml`, `docs/ARCHITECTURE.md` (components, endpoints, tables, sessions, networks, metrics), and `docs/README.md`. Verify that no text says that authBuddy has no UI and that all links resolve.
+- [x] 5.1 Add `authbuddy-ui`, the network `authbuddy-identity`, and `HOMEBUDDY_DOMAIN` to `docker-compose.yml`. Verify with `docker compose config` and the root hardening check.
+- [x] 5.2 Add `ui` to the CI and release workflows, and to the filters. Verify that `ci` runs the new job for a change in `ui/` and skips it for one in `docs/`, and that the release matrix names both images.
+- [x] 5.3 Update `AGENTS.md`, `openspec/config.yaml`, `docs/ARCHITECTURE.md` (components, endpoints, tables, sessions, networks, metrics), and `docs/README.md`. Verify that no text says that authBuddy has no UI and that all links resolve.
 
 ## 6. Completion
 
