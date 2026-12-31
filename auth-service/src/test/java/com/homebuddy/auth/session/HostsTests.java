@@ -127,7 +127,6 @@ class HostsTests {
                         List.of(),
                         "homebuddy-auth",
                         List.of(),
-                        1,
                         true,
                         domain,
                         new AuthProperties.RateLimit(10, Duration.ofMinutes(1))));

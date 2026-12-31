@@ -1,5 +1,23 @@
 # Changelog
 
+## [3.0.0](https://github.com/RtCryo/authBuddy/compare/v2.2.0...v3.0.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* POST /auth/login and POST /auth/register accept requests from authBuddy's own pages only and never return a token; other requests get 403. The setting JWT_EXPIRATION_MS is removed, and every token lives for 15 minutes. Before updating, finanzBuddy, calendarBuddy, and voiceBuddy 3.0.0 or later must run in the installation.
+
+### Features
+
+* stop returning tokens for a password ([#30](https://github.com/RtCryo/authBuddy/issues/30)) ([6cb756c](https://github.com/RtCryo/authBuddy/commit/6cb756cbf825130c6dee68fb449f6ffd771fdd82))
+
+## [2.2.0](https://github.com/RtCryo/authBuddy/compare/v2.1.0...v2.2.0) (2026-12-30)
+
+
+### Features
+
+* add single sign-on and the homeBuddy sign-in pages ([#27](https://github.com/RtCryo/authBuddy/issues/27)) ([72914df](https://github.com/RtCryo/authBuddy/commit/72914df38f6ad27eea3f63b4b2916de205729b46))
+
 ## [2.1.0](https://github.com/RtCryo/authBuddy/compare/v2.0.0...v2.1.0) (2026-12-28)
 
 

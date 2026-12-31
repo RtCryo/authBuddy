@@ -1,7 +1,7 @@
 package com.homebuddy.auth;
 
 import static com.homebuddy.auth.HttpSupport.credentials;
-import static com.homebuddy.auth.HttpSupport.post;
+import static com.homebuddy.auth.HttpSupport.postAtAuthHost;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.micrometer.core.instrument.MeterRegistry;
@@ -34,14 +34,14 @@ class RateLimitTests extends IntegrationTest {
         String body = credentials(email, "wrong password");
 
         for (int attempt = 0; attempt < LIMIT; attempt++) {
-            assertThat(post(port, "/auth/login", body).status()).isEqualTo(401);
+            assertThat(postAtAuthHost(port, "/auth/login", body).status()).isEqualTo(401);
         }
         double limitedBefore =
                 registry.get("authbuddy.signin.attempts")
                         .tag("outcome", "rate_limited")
                         .counter()
                         .count();
-        var limited = post(port, "/auth/login", body);
+        var limited = postAtAuthHost(port, "/auth/login", body);
 
         assertThat(limited.status()).isEqualTo(429);
         assertThat(
@@ -54,18 +54,38 @@ class RateLimitTests extends IntegrationTest {
 
         clock.advance(Duration.ofSeconds(61));
 
-        assertThat(post(port, "/auth/login", body).status()).isEqualTo(401);
+        assertThat(postAtAuthHost(port, "/auth/login", body).status()).isEqualTo(401);
     }
 
     @Test
     void successfulSignInsDoNotCountAgainstTheLimit() throws Exception {
         clock.advance(Duration.ofMinutes(5));
         String body = credentials("frequent-" + UUID.randomUUID() + "@example.com", "long enough");
-        assertThat(post(port, "/auth/register", body).status()).isEqualTo(201);
+        assertThat(postAtAuthHost(port, "/auth/register", body).status()).isEqualTo(201);
 
         for (int attempt = 0; attempt < LIMIT * 2; attempt++) {
-            assertThat(post(port, "/auth/login", body).status()).isEqualTo(200);
+            assertThat(postAtAuthHost(port, "/auth/login", body).status()).isEqualTo(200);
         }
+    }
+
+    @Test
+    void refusedOriginsUseUpNoAttemptAndNeverSeeTheLimit() throws Exception {
+        clock.advance(Duration.ofMinutes(5));
+        SignOnClient client = new SignOnClient(port);
+        String email = SignOnClient.newEmail();
+        String wrong = credentials(email, "wrong password");
+        for (int attempt = 0; attempt < LIMIT * 3; attempt++) {
+            assertThat(client.login(email, SignOnClient.CALENDAR, null).status()).isEqualTo(403);
+            assertThat(client.register(email, null, null).status()).isEqualTo(403);
+        }
+
+        for (int attempt = 0; attempt < LIMIT; attempt++) {
+            assertThat(postAtAuthHost(port, "/auth/login", wrong).status()).isEqualTo(401);
+        }
+        assertThat(postAtAuthHost(port, "/auth/login", wrong).status()).isEqualTo(429);
+        assertThat(client.register(email, SignOnClient.AUTH, null).status()).isEqualTo(201);
+        // A limited account looks like every other to a refused origin.
+        assertThat(client.login(email, SignOnClient.CALENDAR, null).status()).isEqualTo(403);
     }
 
     @Test
@@ -73,13 +93,13 @@ class RateLimitTests extends IntegrationTest {
         clock.advance(Duration.ofMinutes(5));
         String valid = credentials("limited-" + UUID.randomUUID() + "@example.com", "long enough");
         for (int attempt = 0; attempt < LIMIT; attempt++) {
-            assertThat(post(port, "/auth/register", valid).status()).isIn(201, 409);
+            assertThat(postAtAuthHost(port, "/auth/register", valid).status()).isIn(201, 409);
         }
 
-        assertThat(post(port, "/auth/register", valid).status()).isEqualTo(429);
+        assertThat(postAtAuthHost(port, "/auth/register", valid).status()).isEqualTo(429);
 
         // Invalid input is rejected by validation before it reaches the limiter.
         String invalid = credentials("short-" + UUID.randomUUID() + "@example.com", "short");
-        assertThat(post(port, "/auth/register", invalid).status()).isEqualTo(400);
+        assertThat(postAtAuthHost(port, "/auth/register", invalid).status()).isEqualTo(400);
     }
 }

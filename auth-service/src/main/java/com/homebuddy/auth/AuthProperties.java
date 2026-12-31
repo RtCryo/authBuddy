@@ -16,7 +16,6 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *     rotation
  * @param issuer token issuer claim
  * @param audiences token audience claim
- * @param tokenExpirationMs token lifetime in milliseconds
  * @param registrationEnabled whether {@code POST /auth/register} creates accounts; kept {@code
  *     false} during the legacy migration so nobody can claim an existing email first
  * @param homebuddyDomain domain of the homeBuddy hosts, from which the origins and callback
@@ -30,7 +29,6 @@ public record AuthProperties(
         List<String> previousPublicKeys,
         @DefaultValue("homebuddy-auth") String issuer,
         @DefaultValue({"finanzbuddy", "calendarbuddy", "voicebuddy"}) List<String> audiences,
-        @DefaultValue("86400000") long tokenExpirationMs,
         @DefaultValue("true") boolean registrationEnabled,
         @DefaultValue("homebuddy.home.arpa") String homebuddyDomain,
         @DefaultValue RateLimit rateLimit) {
