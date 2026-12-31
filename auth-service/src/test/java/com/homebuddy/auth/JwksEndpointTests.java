@@ -60,7 +60,7 @@ class JwksEndpointTests extends IntegrationTest {
         assertThat(claims.getAudience())
                 .containsExactly("finanzbuddy", "calendarbuddy", "voicebuddy");
         assertThat(claims.getExpirationTime().getTime() - claims.getIssueTime().getTime())
-                .isEqualTo(86_400_000L);
+                .isEqualTo(900_000L);
     }
 
     private HttpResponse<String> get(String path) throws Exception {

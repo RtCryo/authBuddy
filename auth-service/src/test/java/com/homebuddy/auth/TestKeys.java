@@ -37,8 +37,8 @@ final class TestKeys {
                 java.util.List.of(previousPublicKeys),
                 "homebuddy-auth",
                 java.util.List.of("finanzbuddy", "calendarbuddy", "voicebuddy"),
-                86_400_000L,
                 true,
+                "homebuddy.home.arpa",
                 new AuthProperties.RateLimit(10, java.time.Duration.ofMinutes(1)));
     }
 

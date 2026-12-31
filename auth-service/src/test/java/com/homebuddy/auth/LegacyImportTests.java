@@ -1,7 +1,7 @@
 package com.homebuddy.auth;
 
 import static com.homebuddy.auth.HttpSupport.credentials;
-import static com.homebuddy.auth.HttpSupport.post;
+import static com.homebuddy.auth.HttpSupport.postAtAuthHost;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.ByteArrayOutputStream;
@@ -45,11 +45,17 @@ class LegacyImportTests extends IntegrationTest {
 
         assertThat(result.exitCode()).isZero();
         assertThat(result.out()).contains("created=2 skipped=0 invalid=0");
-        assertThat(post(port, "/auth/login", credentials(first, "old password one")).status())
+        assertThat(
+                        postAtAuthHost(port, "/auth/login", credentials(first, "old password one"))
+                                .status())
                 .isEqualTo(200);
-        assertThat(post(port, "/auth/login", credentials(second, "old password two")).status())
+        assertThat(
+                        postAtAuthHost(port, "/auth/login", credentials(second, "old password two"))
+                                .status())
                 .isEqualTo(200);
-        assertThat(post(port, "/auth/login", credentials(first, "old password two")).status())
+        assertThat(
+                        postAtAuthHost(port, "/auth/login", credentials(first, "old password two"))
+                                .status())
                 .isEqualTo(401);
     }
 

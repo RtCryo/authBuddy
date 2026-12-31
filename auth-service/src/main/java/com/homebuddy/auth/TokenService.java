@@ -8,6 +8,7 @@ import com.nimbusds.jose.crypto.RSASSASigner;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
 import java.util.UUID;
@@ -17,6 +18,9 @@ import org.springframework.stereotype.Service;
 @Service
 @ServerMode
 public class TokenService {
+
+    /** Lifetime of every token. A constant, because the root contract limits it. */
+    public static final Duration LIFETIME = Duration.ofMinutes(15);
 
     private final SigningKeys keys;
     private final AuthProperties properties;
@@ -30,7 +34,7 @@ public class TokenService {
         this.metrics = metrics;
     }
 
-    /** Returns a signed RS256 JWT for the account. */
+    /** Returns a token for a sign-in session, which lives for {@link #LIFETIME}. */
     public String issue(UUID accountId, String email) {
         Instant now = clock.instant();
         JWTClaimsSet claims =
@@ -40,7 +44,7 @@ public class TokenService {
                         .audience(properties.audiences())
                         .claim("email", email)
                         .issueTime(Date.from(now))
-                        .expirationTime(Date.from(now.plusMillis(properties.tokenExpirationMs())))
+                        .expirationTime(Date.from(now.plus(LIFETIME)))
                         .build();
         JWSHeader header =
                 new JWSHeader.Builder(JWSAlgorithm.RS256)

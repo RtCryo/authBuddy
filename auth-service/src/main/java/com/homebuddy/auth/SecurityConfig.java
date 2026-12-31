@@ -10,8 +10,8 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 
 /**
- * Stateless baseline: only the health probe, the metrics scrape, the JWKS, and register/login are
- * public.
+ * Stateless baseline: only the health probe, the metrics scrape, the JWKS, and the endpoints of
+ * sign-in are open. The sign-in endpoints check cookies and origins themselves.
  */
 @Configuration
 @ServerMode
@@ -31,7 +31,15 @@ class SecurityConfig {
                                         .requestMatchers(HttpMethod.GET, "/.well-known/jwks.json")
                                         .permitAll()
                                         .requestMatchers(
-                                                HttpMethod.POST, "/auth/register", "/auth/login")
+                                                HttpMethod.POST,
+                                                "/auth/register",
+                                                "/auth/login",
+                                                "/auth/token",
+                                                "/auth/refresh",
+                                                "/auth/logout")
+                                        .permitAll()
+                                        .requestMatchers(
+                                                HttpMethod.GET, "/auth/authorize", "/auth/session")
                                         .permitAll()
                                         .requestMatchers("/error")
                                         .permitAll()

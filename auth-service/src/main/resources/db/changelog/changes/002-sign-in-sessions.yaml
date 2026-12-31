@@ -1,0 +1,155 @@
+databaseChangeLog:
+  # Single sign-on. The credentials themselves are never stored, only their SHA-256 hashes (hex).
+  # Codes and renewals are deleted with their session, and sessions with their account.
+  - changeSet:
+      id: 002-create-sign-in-sessions
+      author: authBuddy
+      changes:
+        - createTable:
+            tableName: sign_in_sessions
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_sign_in_sessions
+                    nullable: false
+              - column:
+                  name: token_hash
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+                    unique: true
+                    uniqueConstraintName: uq_sign_in_sessions_token_hash
+              - column:
+                  name: account_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_sign_in_sessions_account
+                    references: accounts(id)
+                    deleteCascade: true
+              - column:
+                  name: base
+                  type: varchar(253)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  constraints:
+                    nullable: false
+              - column:
+                  name: last_used_at
+                  type: timestamp with time zone
+                  constraints:
+                    nullable: false
+        - createIndex:
+            indexName: ix_sign_in_sessions_account_id
+            tableName: sign_in_sessions
+            columns:
+              - column:
+                  name: account_id
+        - createTable:
+            tableName: authorization_codes
+            columns:
+              - column:
+                  name: code_hash
+                  type: varchar(64)
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_authorization_codes
+                    nullable: false
+              - column:
+                  name: session_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_authorization_codes_session
+                    references: sign_in_sessions(id)
+                    deleteCascade: true
+              - column:
+                  name: client
+                  type: varchar(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: redirect_uri
+                  type: varchar(300)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: code_challenge
+                  type: varchar(43)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: expires_at
+                  type: timestamp with time zone
+                  constraints:
+                    nullable: false
+              - column:
+                  name: used_at
+                  type: timestamp with time zone
+              # No foreign key: the renewal may be gone, and then nothing is left to end.
+              - column:
+                  name: renewal_id
+                  type: uuid
+        - createIndex:
+            indexName: ix_authorization_codes_session_id
+            tableName: authorization_codes
+            columns:
+              - column:
+                  name: session_id
+        - createTable:
+            tableName: renewals
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_renewals
+                    nullable: false
+              - column:
+                  name: token_hash
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+                    unique: true
+                    uniqueConstraintName: uq_renewals_token_hash
+              - column:
+                  name: session_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_renewals_session
+                    references: sign_in_sessions(id)
+                    deleteCascade: true
+              - column:
+                  name: client
+                  type: varchar(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  constraints:
+                    nullable: false
+              - column:
+                  name: ended_at
+                  type: timestamp with time zone
+        - createIndex:
+            indexName: ix_renewals_session_id
+            tableName: renewals
+            columns:
+              - column:
+                  name: session_id
+      rollback:
+        - dropTable:
+            tableName: renewals
+        - dropTable:
+            tableName: authorization_codes
+        - dropTable:
+            tableName: sign_in_sessions
